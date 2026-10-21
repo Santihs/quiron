@@ -68,6 +68,19 @@ def test_scan_finds_captures_across_daily_logs(vault):
     assert isinstance(caps, list)
 
 
+def test_scan_skips_daily_log_template(tmp_path):
+    from quiron.vault import Vault
+
+    v = Vault(root=tmp_path)
+    (tmp_path / "03-Daily-Logs").mkdir()
+    v.write_text(tmp_path / "03-Daily-Logs" / "_template.md", "> [!duda] pregunta sin resolver\n")
+    v.write_text(tmp_path / "03-Daily-Logs" / "2026-10-20.md", "> [!duda] duda real\n")
+
+    caps = scan(v)
+
+    assert [c.text for c in caps] == ["duda real"]
+
+
 def test_scan_and_merge_is_idempotent(tmp_path):
     from quiron.vault import Vault
 

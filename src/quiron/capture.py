@@ -84,6 +84,9 @@ def extract_captures(body: str, source_log: str) -> list[Capture]:
 def scan(vault: Vault) -> list[Capture]:
     out: list[Capture] = []
     for p in vault.walk_markdown("03-Daily-Logs"):
+        # _template.md (scaffolded by migrate) holds placeholder callouts, not captures.
+        if p.name.startswith("_"):
+            continue
         raw = vault.read_text(p)
         out.extend(extract_captures(raw, vault.relative(p)))
     return out
