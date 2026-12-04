@@ -354,3 +354,21 @@ Recorded here so they aren't lost between phases:
   install it."
 
 All three are a consequence of the data, not features to build now.
+
+## Voice: one warm daemon (`quiron-voice`) instead of loose `say`/`answer` scripts
+
+Same models as before (Kokoro-82M for speech, faster-whisper `small` for
+transcription); what changed is how they run. The old setup was two
+scripts in `~/.local/bin`, two venvs, outside any repo: `say` kept Kokoro
+warm behind a Unix socket (Linux only), `answer` loaded Whisper from
+scratch on every call. `quiron-voice` is one TCP daemon holding both models
+on the GPU (~1.6 GB on an RTX 3050), so a transcript comes back in ~0.4 s
+and there is one process to watch instead of two. It runs on Windows,
+Linux and macOS, is versioned and tested in this repo, and `quiron migrate`
+ships the `/talk`, `/drill`, `/explain` commands that call it.
+
+Models sit behind the `TTS`/`STT` protocols in `engines.py`, so swapping
+either one touches that file only; vault commands call `qv-say`/`qv-answer`
+and never see the model. The mic speech threshold is per machine
+(`QUIRON_VOICE_THRESHOLD`), not a code default, because it depends on the
+mic and room, not the OS.
