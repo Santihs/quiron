@@ -21,6 +21,18 @@ decisions already made live in `DECISIONS.md`.
   doubts, coverage) to any AI client over MCP instead of only through
   Claude Code commands.
 - **Inkdrop-style knowledge base** (reference: <https://www.inkdrop.app/>, by
-  devaslife). Goal: well-organized, AI-readable context for learning, used
-  across projects (ML from scratch, interview prep, courses). quiron already
-  has the model; this is about the shape and the access layer.
+  devaslife): see *Vision* below.
+
+## Vision
+
+A published tool (`uv tool install`) that works like Inkdrop, but driven by
+talking: install it, start speaking with the AI, and it
+
+- takes your notes and organizes them,
+- captures what you know (concepts, evidence, doubts),
+- links each note to its references and sources,
+- asks you questions to check and strengthen what you learned.
+
+Built from what exists: voice (`quiron-voice`), the knowledge model and
+quizzing (`quiron`), Anki for scheduling, and the MCP server above as the
+access layer.
