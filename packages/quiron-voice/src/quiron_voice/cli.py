@@ -67,7 +67,12 @@ def answer_parser() -> argparse.ArgumentParser:
     p.add_argument("--es", action="store_true", help="Spanish")
     p.add_argument("--target", type=int, help="target answer length in seconds (report only)")
     p.add_argument("--silence", type=float, default=3.0, help="seconds of quiet that end the answer")
-    p.add_argument("--threshold", type=float, default=0.004, help="RMS level counted as speech (lower = more sensitive)")
+    p.add_argument(
+        "--threshold",
+        type=float,
+        default=paths.threshold(),
+        help="RMS level counted as speech (lower = more sensitive; default from QUIRON_VOICE_THRESHOLD, else 0.004)",
+    )
     p.add_argument("--max", type=float, default=240.0, help="hard cap in seconds")
     p.add_argument("--no-beep", action="store_true")
     p.add_argument("--json", action="store_true", help="machine-readable output")

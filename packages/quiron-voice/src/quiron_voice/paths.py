@@ -12,6 +12,18 @@ HOST = "127.0.0.1"  # loopback only: the daemon is never reachable from the netw
 DEFAULT_PORT = 47811
 
 
+DEFAULT_THRESHOLD = 0.004  # quiet USB mics peak ~0.005-0.01 on soft syllables
+
+
+def threshold() -> float:
+    """Speech RMS level for this machine's mic: QUIRON_VOICE_THRESHOLD, else the default."""
+    raw = os.environ.get("QUIRON_VOICE_THRESHOLD")
+    try:
+        return float(raw) if raw else DEFAULT_THRESHOLD
+    except ValueError:
+        return DEFAULT_THRESHOLD
+
+
 def port() -> int:
     return int(os.environ.get("QUIRON_VOICE_PORT", DEFAULT_PORT))
 

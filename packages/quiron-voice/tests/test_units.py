@@ -160,3 +160,15 @@ def test_metrics_report():
 
 def test_metrics_zero_seconds():
     assert build([], 0, "en").wpm == 0
+
+
+def test_threshold_env_override(monkeypatch):
+    from quiron_voice import cli, paths
+
+    monkeypatch.delenv("QUIRON_VOICE_THRESHOLD", raising=False)
+    assert paths.threshold() == paths.DEFAULT_THRESHOLD
+    monkeypatch.setenv("QUIRON_VOICE_THRESHOLD", "0.01")
+    assert paths.threshold() == 0.01
+    assert cli.answer_parser().parse_args([]).threshold == 0.01
+    monkeypatch.setenv("QUIRON_VOICE_THRESHOLD", "loud")
+    assert paths.threshold() == paths.DEFAULT_THRESHOLD

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .paths import DEFAULT_THRESHOLD
+
 TTS_RATE = 24_000  # Kokoro output
 STT_RATE = 16_000  # Whisper input
 
@@ -62,7 +64,7 @@ class SilenceDetector:
     silence_s: float = 3.0
     max_s: float = 240.0
     lead_s: float = 15.0
-    threshold: float = 0.004  # quiet USB mics peak ~0.005-0.01 on soft syllables
+    threshold: float = DEFAULT_THRESHOLD
 
     def __post_init__(self) -> None:
         self.elapsed = 0.0

@@ -23,6 +23,13 @@ qv-server status                                  # expect device "tts=cuda stt=
 - **Debian:** `sudo apt install libportaudio2 espeak-ng`. You also need an NVIDIA driver ≥ 570, since torch comes from the cu128 index. Not yet verified. If you hit `libcublas.so.12 not found`, open an issue.
 - **macOS:** TTS runs on `mps` and STT on the CPU (`int8`).
 
+Recording ends early or never ends? The speech level depends on the mic and room noise. Tune it per machine, without touching other machines:
+
+```bash
+qv-answer --threshold 0.01 --target 10          # try values; louder mic/noisier room = higher
+export QUIRON_VOICE_THRESHOLD=0.01              # keep it (in ~/.zshrc or ~/.bashrc)
+```
+
 `status` shows the device actually in use. An old driver makes torch fall back to the CPU without warning.
 
 ## Tests
