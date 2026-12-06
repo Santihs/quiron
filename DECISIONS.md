@@ -485,3 +485,13 @@ explained/applied, stability ≥ 21 d, ≥ 3 good reviews, no open doubts), in
 one batch. `quiron maintain` is the autoresearch-style loop: it runs only
 safe operations unattended (capture-scan, recall-cache rebuild), measures
 the rest, and writes `00-Meta/maintenance/<date>.md` with what needs a human.
+
+## Templates ship inside the package (`src/quiron/templates/`)
+
+`templates/` lived at the repo root, outside `src/quiron`, so the wheel had
+no templates and `quiron migrate` only worked from a checkout. They now live
+in the package and `migrate.TEMPLATES_DIR` is relative to the module, so
+`uv tool install git+https://github.com/Santihs/quiron` gives a working
+`quiron` and `quiron-mcp`. CI's `build` job installs the wheel in a clean
+venv and runs `scripts/smoke_wheel.py` (migrate, standard-check, MCP
+handshake) on Ubuntu and Windows, so a repo-only file can't slip back in.

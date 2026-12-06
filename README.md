@@ -6,6 +6,14 @@ schedules concept reviews itself (Anki is no longer used). See
 `Quiron.md` for the v7 design, implementation status, and pending gaps, and
 `DECISIONS.md` for the decisions made while implementing each phase.
 
+## Install
+
+```
+uv tool install git+https://github.com/Santihs/quiron   # quiron + quiron-mcp on PATH
+```
+
+Or from a checkout with `uv sync` and `uv run quiron ...` (below).
+
 ## Usage
 
 ```

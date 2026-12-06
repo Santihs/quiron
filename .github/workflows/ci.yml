@@ -48,3 +48,47 @@ jobs:
 
       - name: Run Pyright
         run: pnpm dlx pyright
+
+  build:
+    # Builds the wheel and runs it from a clean venv: catches files that only
+    # exist in the repo (packaged templates), entry points and the MCP server.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.10.12"
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.12
+
+      - name: Build wheel and sdist
+        run: uv build --package quiron -o dist
+
+      - name: Install wheel in a clean venv
+        shell: bash
+        run: |
+          uv venv .wheel-venv --python 3.12
+          uv pip install --python .wheel-venv dist/*.whl
+
+      - name: Smoke-test installed wheel
+        shell: bash
+        run: |
+          if [ -x .wheel-venv/bin/python ]; then PY=.wheel-venv/bin/python; else PY=.wheel-venv/Scripts/python.exe; fi
+          "$PY" scripts/smoke_wheel.py
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiron-dist-${{ matrix.os }}
+          path: dist/
