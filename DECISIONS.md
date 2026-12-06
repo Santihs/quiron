@@ -372,3 +372,126 @@ either one touches that file only; vault commands call `qv-say`/`qv-answer`
 and never see the model. The mic speech threshold is per machine
 (`QUIRON_VOICE_THRESHOLD`), not a code default, because it depends on the
 mic and room, not the OS.
+
+## Two status axes, legacy values aliased (Phase A, Inkdrop pivot)
+
+Note `status:` drifted across vaults (`draft`, `ready`, `in_progress`,
+`not_started`, template placeholders like `seed | learning | solid`). The
+standard has two axes, because how well a concept is known and how far a
+work item has gone are different questions:
+
+- knowledge: `seed → learning → solid`
+- work: `planned → active → on-hold → done`
+- `dropped` belongs to both.
+
+`status.py` maps legacy values to canonical ones (`draft→learning`,
+`ready→solid`, `in_progress→active`, `not_started→planned`, …); a vault adds
+its own in `quiron.toml [status].aliases`, whose targets must be canonical.
+Placeholders are flagged, never guessed. Notes without a status are left
+alone. Phase A only reads; renames happen in Phase B migrations.
+
+## progress.json: common core + `extra`
+
+The three vaults used three shapes (karpathy `meta.*`, achilles flat,
+devtalles section/lesson tree). The standard is
+`{goal, next_up, streak, hours, last_session, extra}`: the fields `today`
+and future cross-vault views need, with everything vault-specific kept
+verbatim under `extra` so a rewrite loses nothing. `progress.py` reads all
+legacy shapes in memory; Phase B rewrites files. For the lesson tree,
+`next_up` is the first unfinished lesson, falling back to the first
+unfinished section when future sections list no lessons yet.
+
+## `quiron.toml` is optional; default commands = those with a shared template
+
+Missing file → defaults (name = folder name, kind = curriculum). Unknown
+keys or sections fail with `INVALID_CONFIG` instead of being ignored.
+Default `[commands].enabled` is `quiz-me, talk, drill, explain`, the
+commands Quiron actually ships from `templates/_shared/commands`; vault-only
+commands (`study`, `wrap-up`, `quiz-metrics`, …) are reported as extras,
+not as missing. `sync-anki` is not a default: Anki is being removed
+(Phase R).
+
+## `standard-check` is read-only and is the contract for migrations
+
+`quiron standard-check` reports exactly what a Phase B migration step will
+change (statuses, knowledge schema, progress shape, command drift) plus
+open `- [ ]` todos as groundwork for `quiron todos`. It never writes, so it
+is safe to run on any vault at any time.
+
+## Native recall replaces Anki (supersedes "Anki owns scheduling")
+
+Anki was barely used, and it schedules *card wording*: you learn to
+recognise the card, not the concept, and it has no room for "why",
+self-explanation or interleaving. The learning-science evidence ranks
+retrieval practice and spacing highest (g ≈ 0.5), with elaborative
+interrogation, self-explanation and interleaving moderate. AI tutoring helps
+only with guardrails: unrestricted help raised practice scores and lowered
+exam scores (Bastani et al.), so the student answers before any feedback.
+
+So Quiron schedules **concepts** with FSRS (`fsrs` 6.x, MIT) behind one
+adapter (`srs.py`, the only importer). Each review the LLM writes a fresh
+question from the concept's cards (seeds, never shown), topic note and open
+doubts, rotating modes recall → why → apply → explain (voice → explain),
+and grades 1–4. `00-Meta/reviews.jsonl` is the append-only source of truth;
+`Concept.srs` (schema v3) is a cache that `quiron review rebuild` recomputes.
+Learning steps are off (sessions are daily) and fuzzing is off so a replay
+reproduces the cache exactly. Rating 1 opens a doubt; 3–4 in explain/apply
+adds evidence. The recall-vs-understanding check now reads FSRS stability
+≥ 21 d instead of Anki factor/interval; audit layer 2 reads failed reviews
+instead of Anki lapses. `ankiconnect.py`, `vault.read_note_id` and the
+`quiron-anki-sync` skill are gone.
+
+The homebrew `<!-- srs -->` SM-2 comments are imported (migration 004):
+stability ≈ interval, difficulty from ease and lapses, matched to a concept
+through the most similar quiz-bank card. Files whose history can't be
+matched keep their comments so nothing is lost (devtalles today: no
+`card_refs` yet → re-seed with `--deck devtalles`, then `quiron review import`).
+
+## Vault upgrades are numbered migrations (`quiron upgrade`)
+
+`quiron migrate` already means "copier scaffold", so the DB-style migration
+runner is `quiron upgrade`. Steps (`migrations/m00N_*.py`) edit an in-memory
+overlay; the runner records `standard_version` in `quiron.toml` and only runs
+missing steps, so a vault months behind catches up in one call. `--all`
+loops over the registry (`~/.quiron/vaults.toml`, `QUIRON_HOME` overrides).
+Dry-run is the default. `--apply` refuses to write any file that has
+uncommitted git changes (or any file at all outside git) unless
+`--allow-dirty`, so `git restore` is always the undo. 002 lists vault prompts
+that read `progress.json`, because those prompts are vault-owned and must be
+updated by hand to the core shape.
+
+## `append_events` used to drop earlier lines
+
+`history._append_events` wrote only the new events through `write_text`,
+which replaces the file: every append erased `history.jsonl`. It now rewrites
+previous + new atomically. The same helper backs `reviews.jsonl`.
+
+## MCP server over a plain service layer
+
+`service.py` holds every operation as a function returning dicts (errors
+become `{"error": …}`); `mcp_server.py` only registers them on `MCPServer`
+(mcp 2.x). Tests exercise the service directly and one in-process tool call;
+the stdio server was smoke-tested with the MCP client. 13 tools: vaults,
+overview, find, todos, read_note, search/get concept, add_doubt, capture,
+review_next, grade, review_stats, lint.
+
+## Council and nightly loop stay out of the hot path
+
+The council (3 models answer, review each other anonymously, a chairman
+decides) costs ~5–8× one answer and all-Claude members lose much of its
+diversity benefit, so it only gates promoting a note to `solid`, on
+deterministic candidates (`quiron council candidates`: every concept
+explained/applied, stability ≥ 21 d, ≥ 3 good reviews, no open doubts), in
+one batch. `quiron maintain` is the autoresearch-style loop: it runs only
+safe operations unattended (capture-scan, recall-cache rebuild), measures
+the rest, and writes `00-Meta/maintenance/<date>.md` with what needs a human.
+
+## Templates ship inside the package (`src/quiron/templates/`)
+
+`templates/` lived at the repo root, outside `src/quiron`, so the wheel had
+no templates and `quiron migrate` only worked from a checkout. They now live
+in the package and `migrate.TEMPLATES_DIR` is relative to the module, so
+`uv tool install git+https://github.com/Santihs/quiron` gives a working
+`quiron` and `quiron-mcp`. CI's `build` job installs the wheel in a clean
+venv and runs `scripts/smoke_wheel.py` (migrate, standard-check, MCP
+handshake) on Ubuntu and Windows, so a repo-only file can't slip back in.

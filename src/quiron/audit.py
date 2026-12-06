@@ -1,7 +1,7 @@
 """Card quality, layers 1 and 2 (v7's Card quality section).
 
-Layer 1 is static and deterministic — no LLM, no Anki. Layer 2 is the Anki
-lapses cross-signal: only meaningful once we know whether the concept was
+Layer 1 is static and deterministic — no LLM. Layer 2 is the recall
+lapses cross-signal (failed reviews in 00-Meta/reviews.jsonl): only meaningful once we know whether the concept was
 ever explained/applied, which is exactly what schema.Concept.understanding
 already derives. Layer 3 (harvard-reviewer) is NOT this module — audit.py
 only decides *which* cards deserve that dispatch and *why*; it never edits
@@ -15,15 +15,14 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass, field
 from datetime import date
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Mapping
 
 from . import cardtext
 from .cardmap import card_to_concept
 from .headings import REF_LINE_RE, extract_ref
 from .schema import Concept, Knowledge
 from .seed import seed
-from .vault import Vault, read_frontmatter, read_note_id
+from .vault import Vault, read_frontmatter
 
 OVERLAP_THRESHOLD = 0.5
 MIN_INFO_ITEMS = 4
@@ -143,12 +142,12 @@ def lapses_signal(concept: Concept, lapses: int) -> str | None:
 def run(
     vault: Vault,
     knowledge: Knowledge,
-    notes_info: Mapping[int, Mapping[str, Any] | Sequence[Mapping[str, Any]]]
-    | None = None,
+    lapses_by_slug: Mapping[str, int] | None = None,
     deck: str = "karpathy",
 ) -> AuditReport:
-    """notes_info: noteId -> AnkiConnect cardsInfo dict, or None/{} if Anki
-    is unreachable — layer 2 is then simply skipped, layer 1 still runs.
+    """lapses_by_slug: concept slug -> failed recalls (rating 1) from
+    00-Meta/reviews.jsonl. Empty/None skips layer 2; layer 1 still runs.
+    Reviews are per concept, so a concept's lapses apply to each of its cards.
     """
     cards = _load_cards(vault, deck)
     card_to_slug = card_to_concept(knowledge)
@@ -166,45 +165,27 @@ def run(
         flags.setdefault(path, []).append("dangling_ref")
 
     report = AuditReport(checked=len(cards))
-    notes_info = notes_info or {}
+    lapses_by_slug = lapses_by_slug or {}
 
     lapses_by_path: dict[str, int] = {}
-    if notes_info:
-        for path in cards:
-            note_id = read_note_id(vault, path)
-            if note_id is None:
-                continue
-            raw_card_info = notes_info.get(note_id)
-            if raw_card_info is None:
-                continue
-            card_infos = (
-                [raw_card_info] if isinstance(raw_card_info, Mapping) else raw_card_info
-            )
-            lapse_values: list[int] = []
-            for card in card_infos:
-                value = card.get("lapses")
-                if isinstance(value, int):
-                    lapse_values.append(value)
-            if not lapse_values:
-                continue
-            lapses = max(lapse_values)
-            lapses_by_path[path] = lapses
-
-            slug = card_to_slug.get(path)
-            if slug is None:
-                continue
-            concept = by_slug.get(slug)
-            if concept is None:
-                continue
-            signal = lapses_signal(concept, lapses)
-            if signal == "suspect_card":
-                flags.setdefault(path, []).append("suspect_card")
-            elif signal == "probably_dont_know_it":
-                report.informational.append(
-                    Informational(
-                        card_path=path, concept_slug=slug, reason=signal, lapses=lapses
-                    )
+    for path in cards:
+        slug = card_to_slug.get(path)
+        if slug is None or slug not in lapses_by_slug:
+            continue
+        lapses = lapses_by_slug[slug]
+        lapses_by_path[path] = lapses
+        concept = by_slug.get(slug)
+        if concept is None:
+            continue
+        signal = lapses_signal(concept, lapses)
+        if signal == "suspect_card":
+            flags.setdefault(path, []).append("suspect_card")
+        elif signal == "probably_dont_know_it":
+            report.informational.append(
+                Informational(
+                    card_path=path, concept_slug=slug, reason=signal, lapses=lapses
                 )
+            )
 
     for path, reasons in flags.items():
         report.candidates.append(

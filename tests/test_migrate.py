@@ -12,14 +12,6 @@ ANSWERS = {
 }
 
 
-@pytest.fixture(autouse=True)
-def mock_anki_status():
-    with patch(
-        "quiron.doctor.ankiconnect.status", return_value={"state": "unavailable"}
-    ):
-        yield
-
-
 def test_run_migrate_scaffolds_new_vault(tmp_path):
     vault_path = tmp_path / "vault"
     report = run_migrate(vault_path, ANSWERS)
@@ -57,7 +49,7 @@ def test_run_migrate_scaffolds_new_vault(tmp_path):
         encoding="utf-8"
     )
     assert "<!-- quiron:shared-quiz-me-evidence:start -->" in quiz_me
-    assert "quiron evidence --add" in quiz_me
+    assert "quiron review" in quiz_me
 
     opencode_review_skill = (
         vault_path / ".opencode" / "skills" / "quiz-review" / "SKILL.md"
@@ -178,9 +170,7 @@ def test_run_migrate_updates_shared_quiz_me_block_only(tmp_path):
             f"# /quiz-me\n\n{tool} custom quiz extension\n", encoding="utf-8"
         )
 
-    with patch("quiron.doctor.ankiconnect.status", return_value={"state": "connected"}):
-        run_migrate(vault_path, ANSWERS)
-
+    run_migrate(vault_path, ANSWERS)
     start = "<!-- quiron:shared-quiz-me-evidence:start -->"
     end = "<!-- quiron:shared-quiz-me-evidence:end -->"
     for tool in (".claude", ".opencode"):
@@ -190,11 +180,9 @@ def test_run_migrate_updates_shared_quiz_me_block_only(tmp_path):
         assert f"{tool} custom quiz extension" in content
         assert content.count(start) == 1
         assert content.count(end) == 1
-        assert "quiron evidence --add" in content
+        assert "quiron review" in content
 
-    with patch("quiron.doctor.ankiconnect.status", return_value={"state": "connected"}):
-        run_migrate(vault_path, ANSWERS)
-
+    run_migrate(vault_path, ANSWERS)
     for tool in (".claude", ".opencode"):
         content = (vault_path / tool / "commands" / "quiz-me.md").read_text(
             encoding="utf-8"
@@ -251,7 +239,7 @@ def test_run_migrate_templates_only_preserves_knowledge(tmp_path):
     quiz_me = (vault_path / ".claude" / "commands" / "quiz-me.md").read_text(
         encoding="utf-8"
     )
-    assert "quiron evidence --add" in quiz_me
+    assert "quiron review" in quiz_me
 
 
 @pytest.mark.parametrize("lang,flag", [("es", "--es"), ("en", None)])

@@ -1,6 +1,6 @@
 """Scaffold quiron's plumbing into a vault via copier, then seed + doctor it.
 
-Wraps `copier.run_copy()` against `templates/` rather than reimplementing
+Wraps `copier.run_copy()` against the packaged `quiron/templates/` rather than reimplementing
 skip-if-exists/Jinja substitution — see DECISIONS.md for why. Does not
 touch vault pedagogy (CLAUDE.md content, AGENTS.md hand overrides,
 01-*/ structure) — only the quiron-specific Claude Code/OpenCode
@@ -25,7 +25,7 @@ from .seed import seed as seed_run
 from .store import vault_lock
 from .vault import Vault
 
-TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 QUIZ_ME_PATHS = (
     ".claude/commands/quiz-me.md",
     ".opencode/commands/quiz-me.md",
@@ -131,7 +131,7 @@ def _quiz_me_evidence_block() -> str:
 def _replace_quiz_me_evidence(text: str, block: str) -> str:
     start = text.find(QUIZ_ME_EVIDENCE_START)
     if start < 0:
-        if "quiron evidence --add" in text:
+        if "quiron review next" in text:
             return text
         return text.rstrip() + "\n\n" + block + "\n"
 
@@ -159,7 +159,7 @@ def _quiz_me_needs_sync(path: Path) -> bool:
     if not path.exists():
         return False
     text = path.read_text(encoding="utf-8")
-    if "quiron evidence --add" in text and QUIZ_ME_EVIDENCE_START not in text:
+    if "quiron review next" in text and QUIZ_ME_EVIDENCE_START not in text:
         return False
     return _replace_quiz_me_evidence(text, _quiz_me_evidence_block()) != text
 

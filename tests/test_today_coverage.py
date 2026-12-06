@@ -62,12 +62,12 @@ def test_contradiction_line_is_yellow(tmp_path):
         unit="phase-0",
         evidence=[Evidence(kind="encountered", at=date(2026, 8, 1), ref="log.md")],
     )
-    contradiction = Contradiction(concept=c, note_id=1, factor=2600, interval=30)
+    contradiction = Contradiction(concept=c, stability_days=30.0)
     lines = build_report(v, k, contradictions=[contradiction])
     matches = [l for l in lines if "Eigenvectores" in l.text]
     assert len(matches) == 1
     assert matches[0].tier == "yellow"
-    assert "factor 2600" in matches[0].text
+    assert "estabilidad 30.0d" in matches[0].text
 
 
 def test_no_contradictions_no_extra_lines(tmp_path):

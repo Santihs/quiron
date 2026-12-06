@@ -6,14 +6,6 @@ import pytest
 from quiron.cli import main
 
 
-@pytest.fixture(autouse=True)
-def mock_anki_status():
-    with patch(
-        "quiron.doctor.ankiconnect.status", return_value={"state": "unavailable"}
-    ):
-        yield
-
-
 def test_migrate_new_vault_applies_directly(tmp_path, capsys):
     vault_path = tmp_path / "vault"
     rc = main(
@@ -131,4 +123,4 @@ def test_migrate_templates_only_updates_prompt_plumbing_without_seeding(
     quiz_me = (vault_path / ".opencode" / "commands" / "quiz-me.md").read_text(
         encoding="utf-8"
     )
-    assert "quiron evidence --add" in quiz_me
+    assert "quiron review" in quiz_me

@@ -8,14 +8,6 @@ from quiron.schema import CardRef, Concept, Doubt, Evidence, Knowledge
 from quiron.vault import Vault
 
 
-@pytest.fixture(autouse=True)
-def mock_anki_status():
-    with patch(
-        "quiron.doctor.ankiconnect.status", return_value={"state": "unavailable"}
-    ):
-        yield
-
-
 def test_doctor_lists_dangling_ref(vault):
     report = run(vault)
     dangling_cards = {d["card"] for d in report.dangling_refs}
@@ -82,10 +74,3 @@ def test_doctor_reports_missing_refs_and_unknown_prerequisites(tmp_path):
     assert report.unknown_prerequisites == ["x:missing"]
 
 
-def test_doctor_reports_anki_status(tmp_path):
-    vault = Vault(root=tmp_path)
-
-    with patch("quiron.doctor.ankiconnect.status", return_value={"state": "connected"}):
-        report = run(vault)
-
-    assert report.anki_status == {"state": "connected"}

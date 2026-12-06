@@ -1,7 +1,6 @@
 import pytest
 
 from quiron.errors import QuironError
-from quiron.vault import read_note_id
 from quiron.vault import split_frontmatter
 
 
@@ -80,13 +79,3 @@ def test_vault_path_rejects_traversal_and_absolute_paths(tmp_path):
         vault.path("..", "outside.txt")
     with pytest.raises(QuironError, match="unsafe vault path"):
         vault.path(str(tmp_path / "outside.txt"))
-
-
-def test_read_note_id_ignores_malformed_frontmatter_value(tmp_path):
-    from quiron.vault import Vault
-
-    vault = Vault(root=tmp_path)
-    card = tmp_path / "card.md"
-    card.write_text("---\nnoteId: not-an-int\n---\nQ\n", encoding="utf-8")
-
-    assert read_note_id(vault, "card.md") is None

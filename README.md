@@ -1,9 +1,18 @@
 # quiron
 
-A knowledge model layered on top of Obsidian vaults used with Anki. Anki
-schedules cards; quiron models concepts, evidence, doubts, and coverage. See
+A knowledge model, native spaced recall (FSRS) and MCP server for Obsidian
+learning vaults. Quiron models concepts, evidence, doubts and coverage, and
+schedules concept reviews itself (Anki is no longer used). See
 `Quiron.md` for the v7 design, implementation status, and pending gaps, and
 `DECISIONS.md` for the decisions made while implementing each phase.
+
+## Install
+
+```
+uv tool install git+https://github.com/Santihs/quiron   # quiron + quiron-mcp on PATH
+```
+
+Or from a checkout with `uv sync` and `uv run quiron ...` (below).
 
 ## Usage
 
@@ -18,6 +27,27 @@ uv run quiron cards --vault ../karpathy-path --list-gaps   # needed-but-empty co
 uv run quiron doctor --vault ../karpathy-path --json  # findings: dangling refs, orphans, loose doubts
 uv run quiron migrate --vault ../karpathy-path        # scaffold/sync Claude Code + OpenCode prompt plumbing
 uv run quiron migrate --vault ../claude-devtalles --templates-only  # prompt-only sync; no seed or doctor
+
+# Inkdrop-style pivot (see docs/ROADMAP-inkdrop.md)
+uv run quiron vaults add ../karpathy-path --kind curriculum   # registry: ~/.quiron/vaults.toml
+uv run quiron upgrade --all            # numbered standard migrations, dry-run
+uv run quiron upgrade --all --apply    # skips files with uncommitted changes
+uv run quiron standard-check --vault ../achilles
+uv run quiron review next --all --json # native recall queue (FSRS, interleaved)
+uv run quiron review grade --vault ../achilles --slug S --rating 3 --mode explain --question "..."
+uv run quiron overview --all           # due · doubts · todos · next up per vault
+uv run quiron todos --all
+uv run quiron find --all "status:learning tag:rl doubts:>0"
+uv run quiron lint --all               # candidates for /quiron-lint
+uv run quiron council candidates --vault ../karpathy-path   # /quiron-council gate
+uv run quiron maintain --all --apply   # nightly: safe fixes + report
+uv run quiron-mcp                      # MCP server (stdio)
+```
+
+Register the MCP server in Claude Code:
+
+```
+claude mcp add quiron -- uv run --directory C:\SANTIAGO\quiron quiron-mcp
 ```
 
 `seed` and `capture-scan` are idempotent — running them again never
@@ -35,15 +65,16 @@ not yet supported by Quiron's seeder.
 The current repository baseline is:
 
 - Package version `0.1.0`.
-- Persisted model `00-Meta/knowledge.json`, schema version `2` (with an explicit
-  v1 upgrade path).
+- Persisted model `00-Meta/knowledge.json`, schema version `3` (explicit v1/v2
+  upgrade path); recall log `00-Meta/reviews.jsonl`.
 - Implementation through Fase 7 plus hardening: multi-vault seeding, capture/inbox
   processing, card-policy decisions, card-quality audit plumbing, evidence
   commands, parametrized reviewer templates, and `quiron migrate` for Claude
   Code and OpenCode prompt plumbing, including prompt-only sync for
   incompatible card formats.
-- Anki remains the source of truth for scheduling; quiron never persists
-  scheduling fields.
+- Native recall replaces Anki: FSRS over concepts, LLM-written questions
+  seeded by quiz-bank cards, answer-before-feedback grading (`/quiz-me`,
+  `/talk`, MCP `review_next`/`grade`).
 
 The remaining design gaps are documented explicitly in the **Pending gaps**
 section of `Quiron.md`. They are not implemented behavior.

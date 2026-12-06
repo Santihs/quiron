@@ -80,4 +80,4 @@ def test_knowledge_rejects_unsupported_schema_version():
 def test_legacy_knowledge_is_explicitly_upgraded():
     knowledge = load_knowledge_json('{"schema_version": 1, "concepts": []}')
 
-    assert knowledge.schema_version == 2
+    assert knowledge.schema_version == 3

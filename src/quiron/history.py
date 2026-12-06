@@ -53,8 +53,8 @@ def make_event(event_type: str, operation_id: str, subject: str, **data: Any) ->
     }
 
 
-def load_history(vault: Vault) -> list[dict]:
-    path = vault.path(*HISTORY_PATH)
+def load_history(vault: Vault, rel: tuple[str, ...] = HISTORY_PATH) -> list[dict]:
+    path = vault.path(*rel)
     if not path.exists():
         return []
 
@@ -67,14 +67,14 @@ def load_history(vault: Vault) -> list[dict]:
         except json.JSONDecodeError as exc:
             raise QuironError(
                 "INVALID_HISTORY",
-                f"history.jsonl contains invalid JSON at line {line_number}",
+                f"{rel[-1]} contains invalid JSON at line {line_number}",
                 exit_code=4,
                 details={"path": str(path), "line": line_number},
             ) from exc
         if not isinstance(event, dict) or not event.get("event_id"):
             raise QuironError(
                 "INVALID_HISTORY",
-                f"history.jsonl contains an invalid event at line {line_number}",
+                f"{rel[-1]} contains an invalid event at line {line_number}",
                 exit_code=4,
                 details={"path": str(path), "line": line_number},
             )
@@ -82,16 +82,20 @@ def load_history(vault: Vault) -> list[dict]:
     return events
 
 
-def append_events(vault: Vault, events: list[dict]) -> int:
+def append_events(
+    vault: Vault, events: list[dict], rel: tuple[str, ...] = HISTORY_PATH
+) -> int:
     """Append unseen events and return the number written."""
     with vault_lock(vault):
-        return _append_events(vault, events)
+        return _append_events(vault, events, rel)
 
 
-def _append_events(vault: Vault, events: list[dict]) -> int:
+def _append_events(
+    vault: Vault, events: list[dict], rel: tuple[str, ...] = HISTORY_PATH
+) -> int:
     if not events:
         return 0
-    existing = load_history(vault)
+    existing = load_history(vault, rel)
     existing_ids = {event["event_id"] for event in existing}
     new_events: list[dict] = []
     for event in events:
@@ -102,11 +106,14 @@ def _append_events(vault: Vault, events: list[dict]) -> int:
     if not new_events:
         return 0
 
-    path = vault.path(*HISTORY_PATH)
+    path = vault.path(*rel)
     content = "\n".join(
         json.dumps(event, ensure_ascii=False, sort_keys=True) for event in new_events
     )
-    if path.exists() and path.stat().st_size:
-        content = "\n" + content
-    vault.write_text(path, content + "\n")
+    # Rewrite previous + new atomically: write_text replaces the file, so the
+    # existing lines must be carried over (they used to be dropped).
+    previous = vault.read_text(path) if path.exists() else ""
+    if previous and not previous.endswith("\n"):
+        previous += "\n"
+    vault.write_text(path, previous + content + "\n")
     return len(new_events)
