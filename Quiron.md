@@ -8,6 +8,8 @@
 >
 > **Repository status:** package `0.1.0`, persisted model schema `v2` (with an explicit v1 upgrade path), and implementation through Fase 7 plus the hardening pass. The phase descriptions and examples below preserve the original design intent; behavior that is not live is listed under **Pending gaps**.
 
+> **Update 2026-12 (Inkdrop pivot, supersedes the Anki statements below):** Anki is no longer used. Quiron schedules concepts itself with FSRS (`srs.py`, `review.py`); `00-Meta/reviews.jsonl` is the source of truth and `Concept.srs` (schema v3) its cache. Every "Anki owns scheduling / never persist scheduling fields" line in this document is historical. See `DECISIONS.md` (*Native recall replaces Anki*) and `docs/ROADMAP-inkdrop.md`.
+
 ---
 
 ## Current implementation status

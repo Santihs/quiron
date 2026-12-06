@@ -1,6 +1,6 @@
 # Roadmap: Inkdrop-style Quiron
 
-Status: planning. Nothing is committed until Phase D is done.
+Status: phases A–E implemented on branch `feat/inkdrop-phase-a` (B–E uncommitted). Vaults not yet upgraded.
 
 ## Vision
 
@@ -59,41 +59,41 @@ Anki scheduling, voice capture.
 
 ## Phase B — Quiron updates all vaults (registry + migrations)
 
-- [ ] Registry `~/.quiron/vaults.toml` (`quiron vaults add/list/remove`)
-- [ ] `standard_version` in each vault's `quiron.toml`
-- [ ] Numbered idempotent steps `src/quiron/migrations/NNN_*.py`:
+- [x] Registry `~/.quiron/vaults.toml` (`quiron vaults add/list/remove`)
+- [x] `standard_version` in each vault's `quiron.toml`
+- [x] Numbered idempotent steps `src/quiron/migrations/NNN_*.py`:
       001 statuses, 002 progress.json core, 003 knowledge v1→v2
-- [ ] `quiron migrate --all` (dry-run) / `--apply`; skip dirty git trees;
+- [x] `quiron upgrade --all` (dry-run) / `--apply`; skip dirty git trees;
       `standard-check` after; undo = `git restore`
-- [ ] Copier template sync looped over registry
+- [ ] Copier template sync looped over registry (still per vault: `migrate --templates-only`)
 
 ## Phase R — Native recall (Anki removed)
 
-- [ ] `srs.py` FSRS adapter (only file importing `fsrs`)
-- [ ] `00-Meta/reviews.jsonl` log + cached `Concept.srs`; knowledge schema v3
-- [ ] `quiron review next/grade/stats`: concepts, interleaved, cards as seeds;
+- [x] `srs.py` FSRS adapter (only file importing `fsrs`)
+- [x] `00-Meta/reviews.jsonl` log + cached `Concept.srs`; knowledge schema v3
+- [x] `quiron review next/grade/stats`: concepts, interleaved, cards as seeds;
       fail → doubt, good explain/apply → evidence
-- [ ] Replace Anki in recall/audit/today/doctor; delete `ankiconnect.py`
-- [ ] `/quiz-me` + `/talk` rewritten: answer before feedback (guardrail)
-- [ ] Migration 004: import `<!-- srs -->` history (49 seen cards), strip Anki plumbing
-- [ ] Docs: DECISIONS supersedes "Anki owns scheduling"
+- [x] Replace Anki in recall/audit/today/doctor; delete `ankiconnect.py`
+- [x] `/quiz-me` + `/talk` rewritten: answer before feedback (guardrail)
+- [x] Migration 004: import `<!-- srs -->` history (49 seen cards), strip Anki plumbing
+- [x] Docs: DECISIONS supersedes "Anki owns scheduling"
 
 ## Phase C — Inkdrop features
 
-- [ ] `quiron todos` across vaults (`- [ ]` + work-status notes)
-- [ ] `quiron find "status:learning tag:rl doubts:>0"`
-- [ ] `quiron today` / `review next` across all registered vaults
-- [ ] Semantic lint (contradictions, low-confidence claims), LLM-Wiki style
+- [x] `quiron todos` across vaults (`- [x]` + work-status notes)
+- [x] `quiron find "status:learning tag:rl doubts:>0"`
+- [x] `quiron today` / `review next` across all registered vaults
+- [x] Semantic lint (contradictions, low-confidence claims), LLM-Wiki style
 
 ## Phase D — MCP server
 
-- [ ] Tools: `list_notes`, `find`, `todos`, `get_concept`, `add_doubt`,
-      `capture`, `review_next`, `grade`
-- [ ] Works from Claude Code, OpenCode, quiron-voice
-- [ ] Publish (`uv tool install`), then commit everything
+- [x] Tools (13): vaults, overview, find, todos, read_note, search/get concept,
+      add_doubt, capture, review_next, grade, review_stats, lint
+- [x] stdio server `quiron-mcp` (smoke-tested with MCP client); register per client
+- [ ] Publish (`uv tool install`), register in clients, commit
 
 ## Phase E — Council + nightly loop
 
-- [ ] Council (multi-model, anonymized peer review, chairman) gates `solid`
+- [x] Council (multi-model, anonymized peer review, chairman) gates `solid`
       promotion and card deletes; batched, not per question
-- [ ] autoresearch-style nightly maintenance loop over registered vaults
+- [x] autoresearch-style nightly maintenance loop over registered vaults

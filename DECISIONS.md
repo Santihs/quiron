@@ -417,3 +417,71 @@ not as missing. `sync-anki` is not a default: Anki is being removed
 change (statuses, knowledge schema, progress shape, command drift) plus
 open `- [ ]` todos as groundwork for `quiron todos`. It never writes, so it
 is safe to run on any vault at any time.
+
+## Native recall replaces Anki (supersedes "Anki owns scheduling")
+
+Anki was barely used, and it schedules *card wording*: you learn to
+recognise the card, not the concept, and it has no room for "why",
+self-explanation or interleaving. The learning-science evidence ranks
+retrieval practice and spacing highest (g ≈ 0.5), with elaborative
+interrogation, self-explanation and interleaving moderate. AI tutoring helps
+only with guardrails: unrestricted help raised practice scores and lowered
+exam scores (Bastani et al.), so the student answers before any feedback.
+
+So Quiron schedules **concepts** with FSRS (`fsrs` 6.x, MIT) behind one
+adapter (`srs.py`, the only importer). Each review the LLM writes a fresh
+question from the concept's cards (seeds, never shown), topic note and open
+doubts, rotating modes recall → why → apply → explain (voice → explain),
+and grades 1–4. `00-Meta/reviews.jsonl` is the append-only source of truth;
+`Concept.srs` (schema v3) is a cache that `quiron review rebuild` recomputes.
+Learning steps are off (sessions are daily) and fuzzing is off so a replay
+reproduces the cache exactly. Rating 1 opens a doubt; 3–4 in explain/apply
+adds evidence. The recall-vs-understanding check now reads FSRS stability
+≥ 21 d instead of Anki factor/interval; audit layer 2 reads failed reviews
+instead of Anki lapses. `ankiconnect.py`, `vault.read_note_id` and the
+`quiron-anki-sync` skill are gone.
+
+The homebrew `<!-- srs -->` SM-2 comments are imported (migration 004):
+stability ≈ interval, difficulty from ease and lapses, matched to a concept
+through the most similar quiz-bank card. Files whose history can't be
+matched keep their comments so nothing is lost (devtalles today: no
+`card_refs` yet → re-seed with `--deck devtalles`, then `quiron review import`).
+
+## Vault upgrades are numbered migrations (`quiron upgrade`)
+
+`quiron migrate` already means "copier scaffold", so the DB-style migration
+runner is `quiron upgrade`. Steps (`migrations/m00N_*.py`) edit an in-memory
+overlay; the runner records `standard_version` in `quiron.toml` and only runs
+missing steps, so a vault months behind catches up in one call. `--all`
+loops over the registry (`~/.quiron/vaults.toml`, `QUIRON_HOME` overrides).
+Dry-run is the default. `--apply` refuses to write any file that has
+uncommitted git changes (or any file at all outside git) unless
+`--allow-dirty`, so `git restore` is always the undo. 002 lists vault prompts
+that read `progress.json`, because those prompts are vault-owned and must be
+updated by hand to the core shape.
+
+## `append_events` used to drop earlier lines
+
+`history._append_events` wrote only the new events through `write_text`,
+which replaces the file: every append erased `history.jsonl`. It now rewrites
+previous + new atomically. The same helper backs `reviews.jsonl`.
+
+## MCP server over a plain service layer
+
+`service.py` holds every operation as a function returning dicts (errors
+become `{"error": …}`); `mcp_server.py` only registers them on `MCPServer`
+(mcp 2.x). Tests exercise the service directly and one in-process tool call;
+the stdio server was smoke-tested with the MCP client. 13 tools: vaults,
+overview, find, todos, read_note, search/get concept, add_doubt, capture,
+review_next, grade, review_stats, lint.
+
+## Council and nightly loop stay out of the hot path
+
+The council (3 models answer, review each other anonymously, a chairman
+decides) costs ~5–8× one answer and all-Claude members lose much of its
+diversity benefit, so it only gates promoting a note to `solid`, on
+deterministic candidates (`quiron council candidates`: every concept
+explained/applied, stability ≥ 21 d, ≥ 3 good reviews, no open doubts), in
+one batch. `quiron maintain` is the autoresearch-style loop: it runs only
+safe operations unattended (capture-scan, recall-cache rebuild), measures
+the rest, and writes `00-Meta/maintenance/<date>.md` with what needs a human.
