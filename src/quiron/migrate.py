@@ -131,7 +131,7 @@ def _quiz_me_evidence_block() -> str:
 def _replace_quiz_me_evidence(text: str, block: str) -> str:
     start = text.find(QUIZ_ME_EVIDENCE_START)
     if start < 0:
-        if "quiron evidence --add" in text:
+        if "quiron review next" in text:
             return text
         return text.rstrip() + "\n\n" + block + "\n"
 
@@ -159,7 +159,7 @@ def _quiz_me_needs_sync(path: Path) -> bool:
     if not path.exists():
         return False
     text = path.read_text(encoding="utf-8")
-    if "quiron evidence --add" in text and QUIZ_ME_EVIDENCE_START not in text:
+    if "quiron review next" in text and QUIZ_ME_EVIDENCE_START not in text:
         return False
     return _replace_quiz_me_evidence(text, _quiz_me_evidence_block()) != text
 

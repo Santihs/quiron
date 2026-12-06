@@ -44,7 +44,7 @@ def test_decide_via_cli_persists(tmp_path, monkeypatch):
     assert k.concepts[0].card_policy == "needed"
 
 
-def test_today_survives_ankiconnect_unreachable(tmp_path, capsys):
+def test_today_works_without_review_log(tmp_path, capsys):
     (tmp_path / "00-Meta").mkdir()
     (tmp_path / "04-Quiz-Bank" / "karpathy").mkdir(parents=True)
     v = Vault(root=tmp_path)
@@ -66,16 +66,10 @@ def test_today_survives_ankiconnect_unreachable(tmp_path, capsys):
         ),
     )
 
-    from quiron import ankiconnect
-
-    with patch(
-        "quiron.ankiconnect.invoke",
-        side_effect=ankiconnect.AnkiConnectError("no Anki"),
-    ):
-        rc = main(["today", "--vault", str(tmp_path)])
+    rc = main(["today", "--vault", str(tmp_path)])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "factor" not in out
+    assert "estabilidad" not in out
 
 
 def test_today_scans_new_daily_log_callouts(tmp_path, capsys):
@@ -88,9 +82,7 @@ def test_today_scans_new_daily_log_callouts(tmp_path, capsys):
     )
     save_knowledge(v, Knowledge())
 
-    with patch("quiron.doctor.ankiconnect.status", return_value={"state": "connected"}):
-        assert main(["today", "--vault", str(tmp_path)]) == 0
-
+    assert main(["today", "--vault", str(tmp_path)]) == 0
     assert "1 capturas sin procesar" in capsys.readouterr().out
     from quiron.capture import load_inbox
 
@@ -109,9 +101,7 @@ def test_today_includes_card_audit_candidates(tmp_path, capsys):
         "Pregunta\n\n---\n\n" + " ".join(["palabra"] * 60) + "\n",
     )
 
-    with patch("quiron.doctor.ankiconnect.status", return_value={"state": "connected"}):
-        assert main(["today", "--vault", str(tmp_path)]) == 0
-
+    assert main(["today", "--vault", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "too-long.md · too_long, unmapped_concept" in out
     assert "/quiron-cards-audit" in out
@@ -128,13 +118,7 @@ def test_audit_via_cli_json(tmp_path, capsys):
     )
     save_knowledge(v, Knowledge())
 
-    from quiron import ankiconnect
-
-    with patch(
-        "quiron.ankiconnect.invoke",
-        side_effect=ankiconnect.AnkiConnectError("no Anki"),
-    ):
-        rc = main(["cards", "--vault", str(tmp_path), "--audit", "--json"])
+    rc = main(["cards", "--vault", str(tmp_path), "--audit", "--json"])
     assert rc == 0
     out = capsys.readouterr().out
     data = json.loads(out)

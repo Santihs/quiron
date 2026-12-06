@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal, Optional
 
 from pydantic import (
@@ -11,7 +11,8 @@ from pydantic import (
 )
 
 LADDER = ["unseen", "encountered", "explained", "applied"]
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
+SUPPORTED_SCHEMA_VERSIONS = (1, 2, 3)
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -73,6 +74,17 @@ class CardRef(_PersistedModel):
     )  # cierra el loop de auditoria del reviewer
 
 
+class SrsState(_PersistedModel):
+    """FSRS memory state of a concept. A cache: rebuilt from 00-Meta/reviews.jsonl."""
+
+    state: Literal[1, 2, 3]  # fsrs.State: Learning, Review, Relearning
+    step: Optional[int] = None
+    stability: Optional[float] = None
+    difficulty: Optional[float] = None
+    due: datetime
+    last_review: Optional[datetime] = None
+
+
 class Concept(_PersistedModel):
     slug: NonBlank
     title: NonBlank
@@ -87,6 +99,7 @@ class Concept(_PersistedModel):
     # ¿esto merece memorizarse? — decision explicita, no ausencia
     card_policy: Literal["undecided", "needed", "declined"] = "undecided"
     declined_reason: NonBlank | None = None
+    srs: SrsState | None = None  # v3: native recall scheduling (cache of reviews.jsonl)
 
     @property
     def understanding(self) -> str:
@@ -103,14 +116,18 @@ class Knowledge(_PersistedModel):
     @field_validator("schema_version")
     @classmethod
     def validate_schema_version(cls, value: int) -> int:
-        if value not in (1, CURRENT_SCHEMA_VERSION):
+        if value not in SUPPORTED_SCHEMA_VERSIONS:
             raise ValueError(f"unsupported schema version: {value}")
         return value
 
 
 def load_knowledge_json(raw: str) -> Knowledge:
-    """Load persisted knowledge and explicitly upgrade the legacy v1 shape."""
+    """Load persisted knowledge and explicitly upgrade older shapes.
+
+    v1 -> v2 and v2 -> v3 are purely additive (new optional fields), so the
+    upgrade is a version bump; validation already filled the defaults.
+    """
     knowledge = Knowledge.model_validate_json(raw)
-    if knowledge.schema_version == 1:
+    if knowledge.schema_version < CURRENT_SCHEMA_VERSION:
         knowledge.schema_version = CURRENT_SCHEMA_VERSION
     return knowledge

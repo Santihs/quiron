@@ -30,6 +30,7 @@ class _Section(BaseModel):
 class VaultSection(_Section):
     name: str | None = None
     kind: VaultKind = "curriculum"
+    standard_version: int = 0
 
 
 class StatusSection(_Section):
@@ -48,10 +49,19 @@ class CommandsSection(_Section):
     enabled: list[str] = Field(default_factory=lambda: list(DEFAULT_COMMANDS))
 
 
+class SrsSection(_Section):
+    desired_retention: float = Field(default=0.9, gt=0.5, lt=1.0)
+    maximum_interval: int = Field(default=365, ge=1)
+    new_per_day: int = Field(default=10, ge=0)
+    max_reviews_per_day: int = Field(default=40, ge=1)
+    parameters: list[float] | None = None  # from a future `quiron srs optimize`
+
+
 class VaultConfig(_Section):
     vault: VaultSection = Field(default_factory=VaultSection)
     status: StatusSection = Field(default_factory=StatusSection)
     commands: CommandsSection = Field(default_factory=CommandsSection)
+    srs: SrsSection = Field(default_factory=SrsSection)
     present: bool = Field(default=False, exclude=True)
 
 

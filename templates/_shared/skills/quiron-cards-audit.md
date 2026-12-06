@@ -40,7 +40,7 @@ For each card the reviewer looked at, build one `ReviewProposal`:
 
 - `quality`: `"ok"` if the reviewer said fine, `"flagged"` if it recommended a fix that could not be fully resolved this pass, `"retired"` if the card was deleted or merged into another.
 - `reviewer_verdict`: the reviewer's own words, e.g. `"split into 2"`, `"fine"`, or `"revised wording"`.
-- `lapses_at_review`: copy this from the `--audit` output's `lapses` field for that card. Do not re-fetch Anki.
+- `lapses_at_review`: copy this from the `--audit` output's `lapses` field for that card. Do not recompute it.
 
 Write the full list to a temp JSON file, then run:
 

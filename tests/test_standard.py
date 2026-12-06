@@ -59,7 +59,7 @@ def test_check_reports_drift(tmp_path):
 def test_clean_vault(tmp_path):
     root = tmp_path / "v"
     _write(root, "02-Topics/a.md", "---\nstatus: solid\n---\n")
-    _write(root, "00-Meta/knowledge.json", json.dumps({"schema_version": 2, "concepts": []}))
+    _write(root, "00-Meta/knowledge.json", json.dumps({"schema_version": 3, "concepts": []}))
     _write(root, "00-Meta/progress.json", json.dumps({"goal": "g", "extra": {}}))
     report = check(Vault(root=root))
     assert report.clean is True

@@ -11,7 +11,7 @@ card or note quality pass. The second, adversarial pass is the point.
 
 ## When To Use Which Mode
 
-- **Cards mode:** user just generated or wants to check quiz cards in `{{ deck_path }}`. Handles accuracy and Anki modularity/sizing in one dispatch.
+- **Cards mode:** user just generated or wants to check quiz cards in `{{ deck_path }}`. Handles accuracy and card modularity/sizing in one dispatch.
 - **Notes mode:** user wants a note in `{{ topic_notes_path }}` checked for rigor, completeness, or accuracy.
 - **Both:** if the session produced a note and cards derived from it, one dispatch can review both. Say so explicitly in the prompt so the reviewer gives two clearly separated report sections.
 

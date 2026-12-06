@@ -52,7 +52,7 @@ def build_report(
     contradictions: list[Contradiction] | None = None,
     vault_path: Path | str | None = None,
     deck: str = "karpathy",
-    anki_status: dict | None = None,
+    recall_stats=None,
     audit_report: AuditReport | None = None,
 ) -> list[Line]:
     today = today or date.today()
@@ -131,11 +131,15 @@ def build_report(
             )
         )
 
-    if anki_status and anki_status.get("state") in {"unavailable", "degraded"}:
+    if recall_stats is not None and (recall_stats.due_now or recall_stats.new):
         lines.append(
             Line(
-                tier="yellow",
-                text=f"Anki {anki_status['state']}: {anki_status.get('message', 'status unavailable')}",
+                tier="yellow" if recall_stats.due_now else "white",
+                text=(
+                    f"{recall_stats.due_now} conceptos para repasar · "
+                    f"{recall_stats.new} nuevos sin programar"
+                ),
+                action="/quiz-me",
             )
         )
 
@@ -156,7 +160,7 @@ def build_report(
             Line(
                 tier="yellow",
                 text=(
-                    f"{c.concept.title} — factor {c.factor} en Anki, "
+                    f"{c.concept.title} — estabilidad {c.stability_days}d en repaso, "
                     f"understanding: encountered (nunca lo explicaste)"
                 ),
             )

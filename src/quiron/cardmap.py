@@ -2,9 +2,8 @@
 
 Extracted because three callers need the exact same walk over
 knowledge.concepts -> card_refs: audit.py's candidate/informational
-resolution, recall.py's note-id collection, and evidence.py's
-card-to-concept resolution for --add. Same precedent as vault.read_note_id
-in Fase 3 — a second private copy is tolerated, a third is not.
+resolution, review.py's seed cards, and evidence.py's
+card-to-concept resolution for --add. A second private copy is tolerated, a third is not.
 """
 
 from __future__ import annotations

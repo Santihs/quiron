@@ -62,9 +62,9 @@ topic_notes_path:
 resync_command:
   type: str
   help: >-
-    Command to re-sync the deck to Anki after a card changes, or a note
+    Command to re-sync an external deck after a card changes, or a note
     that there isn't one yet.
-  default: "not applicable — no live per-card Anki-synced deck for this vault yet"
+  default: "not applicable — native recall, no external deck"
 
 domain_framing:
   type: str
