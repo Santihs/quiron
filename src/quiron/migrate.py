@@ -1,6 +1,6 @@
 """Scaffold quiron's plumbing into a vault via copier, then seed + doctor it.
 
-Wraps `copier.run_copy()` against `templates/` rather than reimplementing
+Wraps `copier.run_copy()` against the packaged `quiron/templates/` rather than reimplementing
 skip-if-exists/Jinja substitution — see DECISIONS.md for why. Does not
 touch vault pedagogy (CLAUDE.md content, AGENTS.md hand overrides,
 01-*/ structure) — only the quiron-specific Claude Code/OpenCode
@@ -25,7 +25,7 @@ from .seed import seed as seed_run
 from .store import vault_lock
 from .vault import Vault
 
-TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 QUIZ_ME_PATHS = (
     ".claude/commands/quiz-me.md",
     ".opencode/commands/quiz-me.md",
