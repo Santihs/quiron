@@ -12,6 +12,7 @@ from pathlib import Path
 from . import ankiconnect, audit, coverage, nextup, recall, sources
 from .capture import scan_and_merge
 from .doctor import run as doctor_run
+from .standard import check as standard_check
 from .evidence import add_evidence
 from .errors import QuironError
 from .history import append_events, make_event, operation_id as derive_operation_id
@@ -394,6 +395,34 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_standard_check(args: argparse.Namespace) -> int:
+    vault = Vault(root=Path(args.vault).resolve())
+    report = standard_check(vault)
+    if args.json:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        return 0
+    print(f"vault: {report.vault} ({report.kind}, quiron.toml {'yes' if report.config_present else 'no'})")
+    print(f"notes scanned: {report.notes_scanned}")
+    counts = ", ".join(f"{k}={v}" for k, v in sorted(report.status_counts.items()))
+    print(f"statuses: {counts or 'none'}")
+    for f in report.status_findings:
+        target = f" -> {f.canonical}" if f.canonical else ""
+        print(f"  - [{f.issue}] {f.path}: {f.raw!r}{target}")
+    upgrade = " (needs upgrade)" if report.knowledge_needs_upgrade else ""
+    print(f"knowledge.json schema: {report.knowledge_schema}{upgrade}")
+    print(f"progress.json shape: {report.progress_shape}")
+    if report.progress_core:
+        for k, v in report.progress_core.items():
+            text = str(v) if v is not None else "-"
+            print(f"  {k}: {text[:80]}")
+    print(f"open todos: {report.todo_total} in {len(report.todos)} files")
+    for rel_dir, missing in report.commands_missing.items():
+        extra = report.commands_extra.get(rel_dir, [])
+        print(f"{rel_dir}: missing {missing or '-'}, extra {extra or '-'}")
+    print(f"clean: {report.clean}")
+    return 0
+
+
 def cmd_migrate(args: argparse.Namespace) -> int:
     vault_path = Path(args.vault).resolve()
     is_existing = vault_path.exists() and any(vault_path.iterdir())
@@ -411,6 +440,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         "resync_command": args.resync_command,
         "domain_framing": args.domain_framing,
         "voice_lang": args.voice_lang,
+        "vault_kind": args.vault_kind,
     }
     report = run_migrate(
         vault_path,
@@ -624,6 +654,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_doctor)
 
+    sp = sub.add_parser(
+        "standard-check", help="read-only report of drift from the quiron standard"
+    )
+    sp.add_argument("--vault", required=True)
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_standard_check)
+
     sp = sub.add_parser("inbox")
     sp.add_argument("--vault", required=True)
     sp.add_argument(
@@ -720,6 +757,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--domain-framing",
         default="or a claim that doesn't hold up under scrutiny",
         dest="domain_framing",
+    )
+    sp.add_argument(
+        "--vault-kind",
+        choices=["curriculum", "course", "interview", "project"],
+        default="curriculum",
     )
     sp.add_argument(
         "--voice-lang",

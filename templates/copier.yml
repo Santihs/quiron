@@ -21,6 +21,8 @@ _skip_if_exists:
   - "00-Meta/knowledge.json"
   - "00-Meta/inbox.jsonl"
   - "00-Meta/history.jsonl"
+  - "00-Meta/progress.json"
+  - "quiron.toml"
   # quiz-me.md is NOT byte-identical-modulo-params like the skills/agent
   # files -- it has a vault-specific extension layered on top (Anki deck,
   # self-explain, card format). The migrate command preserves the whole file
@@ -76,3 +78,9 @@ voice_lang:
   help: "Language the voice commands (/talk, /explain, /drill) speak and transcribe"
   choices: [en, es]
   default: en
+
+vault_kind:
+  type: str
+  help: "What this vault is for (quiron.toml [vault].kind)"
+  choices: [curriculum, course, interview, project]
+  default: curriculum

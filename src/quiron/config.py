@@ -1,0 +1,74 @@
+"""Optional per-vault `quiron.toml`: vault identity, status aliases, commands.
+
+A missing file yields defaults; a malformed one raises QuironError.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from typing import Literal
+
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import ValidationError
+from pydantic import field_validator
+
+from .errors import QuironError
+from .status import CANONICAL
+from .vault import Vault
+
+CONFIG_FILE = "quiron.toml"
+VaultKind = Literal["curriculum", "course", "interview", "project"]
+DEFAULT_COMMANDS = ["quiz-me", "talk", "drill", "explain"]
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class VaultSection(_Section):
+    name: str | None = None
+    kind: VaultKind = "curriculum"
+
+
+class StatusSection(_Section):
+    aliases: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("aliases")
+    @classmethod
+    def targets_are_canonical(cls, value: dict[str, str]) -> dict[str, str]:
+        bad = {k: v for k, v in value.items() if v not in CANONICAL}
+        if bad:
+            raise ValueError(f"alias targets must be canonical statuses: {bad}")
+        return {k.lower(): v for k, v in value.items()}
+
+
+class CommandsSection(_Section):
+    enabled: list[str] = Field(default_factory=lambda: list(DEFAULT_COMMANDS))
+
+
+class VaultConfig(_Section):
+    vault: VaultSection = Field(default_factory=VaultSection)
+    status: StatusSection = Field(default_factory=StatusSection)
+    commands: CommandsSection = Field(default_factory=CommandsSection)
+    present: bool = Field(default=False, exclude=True)
+
+
+def load_config(vault: Vault) -> VaultConfig:
+    path = vault.path(CONFIG_FILE)
+    if not path.is_file():
+        cfg = VaultConfig()
+        cfg.vault.name = vault.root.name
+        return cfg
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        cfg = VaultConfig.model_validate(data)
+    except (tomllib.TOMLDecodeError, ValidationError) as exc:
+        raise QuironError(
+            "INVALID_CONFIG", f"invalid {CONFIG_FILE}: {exc}", exit_code=4
+        ) from exc
+    cfg.present = True
+    if not cfg.vault.name:
+        cfg.vault.name = vault.root.name
+    return cfg

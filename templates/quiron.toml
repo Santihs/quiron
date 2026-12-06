@@ -1,0 +1,10 @@
+# Quiron vault config. See docs/ROADMAP-inkdrop.md in the quiron repo.
+[vault]
+kind = "{{ vault_kind }}"   # curriculum | course | interview | project
+
+[status]
+# Extra legacy -> canonical status aliases for this vault, e.g. { parked = "on-hold" }
+aliases = {}
+
+[commands]
+enabled = ["quiz-me", "talk", "drill", "explain"]

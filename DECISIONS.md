@@ -372,3 +372,48 @@ either one touches that file only; vault commands call `qv-say`/`qv-answer`
 and never see the model. The mic speech threshold is per machine
 (`QUIRON_VOICE_THRESHOLD`), not a code default, because it depends on the
 mic and room, not the OS.
+
+## Two status axes, legacy values aliased (Phase A, Inkdrop pivot)
+
+Note `status:` drifted across vaults (`draft`, `ready`, `in_progress`,
+`not_started`, template placeholders like `seed | learning | solid`). The
+standard has two axes, because how well a concept is known and how far a
+work item has gone are different questions:
+
+- knowledge: `seed → learning → solid`
+- work: `planned → active → on-hold → done`
+- `dropped` belongs to both.
+
+`status.py` maps legacy values to canonical ones (`draft→learning`,
+`ready→solid`, `in_progress→active`, `not_started→planned`, …); a vault adds
+its own in `quiron.toml [status].aliases`, whose targets must be canonical.
+Placeholders are flagged, never guessed. Notes without a status are left
+alone. Phase A only reads; renames happen in Phase B migrations.
+
+## progress.json: common core + `extra`
+
+The three vaults used three shapes (karpathy `meta.*`, achilles flat,
+devtalles section/lesson tree). The standard is
+`{goal, next_up, streak, hours, last_session, extra}`: the fields `today`
+and future cross-vault views need, with everything vault-specific kept
+verbatim under `extra` so a rewrite loses nothing. `progress.py` reads all
+legacy shapes in memory; Phase B rewrites files. For the lesson tree,
+`next_up` is the first unfinished lesson, falling back to the first
+unfinished section when future sections list no lessons yet.
+
+## `quiron.toml` is optional; default commands = those with a shared template
+
+Missing file → defaults (name = folder name, kind = curriculum). Unknown
+keys or sections fail with `INVALID_CONFIG` instead of being ignored.
+Default `[commands].enabled` is `quiz-me, talk, drill, explain`, the
+commands Quiron actually ships from `templates/_shared/commands`; vault-only
+commands (`study`, `wrap-up`, `quiz-metrics`, …) are reported as extras,
+not as missing. `sync-anki` is not a default: Anki is being removed
+(Phase R).
+
+## `standard-check` is read-only and is the contract for migrations
+
+`quiron standard-check` reports exactly what a Phase B migration step will
+change (statuses, knowledge schema, progress shape, command drift) plus
+open `- [ ]` todos as groundwork for `quiron todos`. It never writes, so it
+is safe to run on any vault at any time.
