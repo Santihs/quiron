@@ -27,3 +27,14 @@ testpaths = ["tests"]
 [build-system]
 requires = ["uv_build>=0.9.15,<0.11.0"]
 build-backend = "uv_build"
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version_provider = "uv"
+tag_format = "v$version"
+major_version_zero = true
+update_changelog_on_bump = true
+changelog_incremental = true
+version_files = ["packages/quiron-voice/pyproject.toml:^version"]
+bump_message = "chore(release): v$new_version"
+pre_bump_hooks = ["uv lock --quiet"]

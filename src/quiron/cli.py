@@ -365,7 +365,10 @@ def cmd_standard_check(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
         return 0
-    print(f"vault: {report.vault} ({report.kind}, quiron.toml {'yes' if report.config_present else 'no'})")
+    print(
+        f"vault: {report.vault} ({report.kind}, quiron.toml {'yes' if report.config_present else 'no'}, "
+        f"quiron {report.quiron_version or 'unknown'})"
+    )
     print(f"notes scanned: {report.notes_scanned}")
     counts = ", ".join(f"{k}={v}" for k, v in sorted(report.status_counts.items()))
     print(f"statuses: {counts or 'none'}")
@@ -878,7 +881,10 @@ def cmd_sources(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from . import __version__
+
     p = argparse.ArgumentParser(prog="quiron")
+    p.add_argument("--version", action="version", version=f"quiron {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
     sp = sub.add_parser("capture-scan")

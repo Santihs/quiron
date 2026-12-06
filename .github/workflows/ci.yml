@@ -9,6 +9,22 @@ permissions:
   contents: read
 
 jobs:
+  commits:
+    # Releases are computed from commit messages: keep them conventional.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.10.12"
+      - name: Check commit messages
+        run: uvx --from commitizen cz check --rev-range "origin/${{ github.base_ref }}..HEAD"
+
   quality:
     strategy:
       fail-fast: false

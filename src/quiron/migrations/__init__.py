@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import __version__
 from ..config import CONFIG_FILE, load_config
 from ..errors import QuironError
 from ..store import vault_lock
@@ -114,18 +115,27 @@ class UpgradeReport:
         }
 
 
-_VERSION_RE = re.compile(r"(?m)^standard_version[ \t]*=[ \t]*\d+[ \t]*$")
-_VAULT_HDR_RE = re.compile(r"(?m)^\[vault\]\s*$")
+_VAULT_HDR_RE = re.compile(r"(?m)^\[vault\][ \t]*$")
 
 
-def set_standard_version(toml_text: str, version: int) -> str:
-    line = f"standard_version = {version}"
-    if _VERSION_RE.search(toml_text):
-        return _VERSION_RE.sub(line, toml_text, count=1)
+def set_vault_key(toml_text: str, key: str, rendered: str) -> str:
+    """Set `key = rendered` inside [vault], adding the key or section if missing."""
+    line = f"{key} = {rendered}"
+    key_re = re.compile(rf"(?m)^{re.escape(key)}[ \t]*=[^\n]*$")
+    if key_re.search(toml_text):
+        return key_re.sub(lambda _: line, toml_text, count=1)
     m = _VAULT_HDR_RE.search(toml_text)
     if m:
         return toml_text[: m.end()] + "\n" + line + toml_text[m.end() :]
     return f"[vault]\n{line}\n\n" + toml_text
+
+
+def set_standard_version(toml_text: str, version: int) -> str:
+    return set_vault_key(toml_text, "standard_version", str(version))
+
+
+def set_quiron_version(toml_text: str, version: str) -> str:
+    return set_vault_key(toml_text, "quiron_version", f'"{version}"')
 
 
 def default_config_text(name: str, kind: str) -> str:
@@ -193,6 +203,8 @@ def upgrade(
         report.steps.append(StepResult(m.number, m.name, m.run(ws)))
     if report.to_version != current:
         ws.write(CONFIG_FILE, set_standard_version(ws.read(CONFIG_FILE) or "", report.to_version))
+    if ws.changed():  # record which quiron release made these changes
+        ws.write(CONFIG_FILE, set_quiron_version(ws.read(CONFIG_FILE) or "", __version__))
     changes = ws.changed()
     report.files = sorted(changes)
     if not changes:

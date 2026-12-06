@@ -5,8 +5,8 @@ decisions already made live in `DECISIONS.md`.
 
 ## Next
 
-- **Version releases.** Tag `v0.1.0` now and tag each release, so `quiron migrate`
-  records which template version a vault got (today it reports `None`).
+- ~~**Version releases.**~~ Done: commitizen, `scripts/release.sh`, Release
+  workflow; vaults record `quiron_version`.
 - **Clean up for other users.** Someone else may install quiron: document the
   full setup (vault + voice + Anki) end to end, and close or prune stale items in
   `Quiron.md` → *Pending gaps*.

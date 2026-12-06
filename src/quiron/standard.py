@@ -39,6 +39,7 @@ class StandardReport:
     vault: str
     kind: str
     config_present: bool
+    quiron_version: str | None = None
     notes_scanned: int = 0
     status_counts: dict[str, int] = field(default_factory=dict)
     status_findings: list[StatusFinding] = field(default_factory=list)
@@ -76,6 +77,7 @@ def check(vault: Vault, config: VaultConfig | None = None) -> StandardReport:
         vault=cfg.vault.name or vault.root.name,
         kind=cfg.vault.kind,
         config_present=cfg.present,
+        quiron_version=cfg.vault.quiron_version,
     )
     _scan_notes(vault, cfg, report)
     _check_knowledge(vault, report)
