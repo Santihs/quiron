@@ -9,7 +9,7 @@ from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
 
-from . import ankiconnect, audit, coverage, nextup, recall, sources
+from . import audit, coverage, nextup, recall, sources
 from .capture import scan_and_merge
 from .doctor import run as doctor_run
 from .standard import check as standard_check
@@ -142,31 +142,14 @@ def cmd_today(args: argparse.Namespace) -> int:
     knowledge = load_knowledge(vault) or Knowledge()
     doctor = doctor_run(vault, existing=knowledge, deck=args.deck)
 
-    contradictions = []
-    notes_info = {}
-    note_id_to_slug = recall.collect_note_ids(vault, knowledge)
-    anki_status = {"state": "not_needed"}
-    if note_id_to_slug:
-        try:
-            notes_info = ankiconnect.cards_by_note_id(list(note_id_to_slug))
-            if len(notes_info) < len(note_id_to_slug):
-                anki_status = {
-                    "state": "degraded",
-                    "message": "some Anki notes had no card data",
-                }
-            else:
-                anki_status = {"state": "connected"}
-        except ankiconnect.AnkiConnectError as exc:
-            notes_info = {}
-            anki_status = {
-                "state": "unavailable",
-                "message": str(exc),
-                "retryable": exc.retryable,
-            }
-        # cards_info_by_note_id keys by note id already; recall expects the
-        # same shape (noteId -> cardsInfo dict).
-        contradictions = recall.cross_check(knowledge, note_id_to_slug, notes_info)
-    audit_report = audit.run(vault, knowledge, notes_info=notes_info, deck=args.deck)
+    from . import review as review_mod
+
+    reviews = review_mod.load_reviews(vault)
+    contradictions = recall.cross_check(knowledge)
+    recall_stats = review_mod.stats(vault, knowledge=knowledge) if knowledge.concepts else None
+    audit_report = audit.run(
+        vault, knowledge, lapses_by_slug=review_mod.lapses_by_slug(reviews), deck=args.deck
+    )
 
     lines = build_report(
         vault,
@@ -175,7 +158,7 @@ def cmd_today(args: argparse.Namespace) -> int:
         contradictions=contradictions,
         vault_path=vault.root,
         deck=args.deck,
-        anki_status=anki_status,
+        recall_stats=recall_stats,
         audit_report=audit_report,
     )
     print(render(lines))
@@ -221,27 +204,10 @@ def cmd_cards(args: argparse.Namespace) -> int:
         return 0
 
     if args.audit:
-        note_id_to_slug = recall.collect_note_ids(vault, knowledge)
-        notes_info = {}
-        anki_status = {"state": "not_needed"}
-        if note_id_to_slug:
-            try:
-                notes_info = ankiconnect.cards_by_note_id(list(note_id_to_slug))
-                if len(notes_info) < len(note_id_to_slug):
-                    anki_status = {
-                        "state": "degraded",
-                        "message": "some Anki notes had no card data",
-                    }
-                else:
-                    anki_status = {"state": "connected"}
-            except ankiconnect.AnkiConnectError as exc:
-                notes_info = {}
-                anki_status = {
-                    "state": "unavailable",
-                    "message": str(exc),
-                    "retryable": exc.retryable,
-                }
-        report = audit.run(vault, knowledge, notes_info=notes_info, deck=args.deck)
+        from . import review as review_mod
+
+        lapses = review_mod.lapses_by_slug(review_mod.load_reviews(vault))
+        report = audit.run(vault, knowledge, lapses_by_slug=lapses, deck=args.deck)
 
         result = {
             "checked": report.checked,
@@ -263,7 +229,6 @@ def cmd_cards(args: argparse.Namespace) -> int:
                 }
                 for i in report.informational
             ],
-            "anki": anki_status,
         }
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -391,7 +356,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         print(f"unlinked doubts: {len(report.unlinked_doubts)}")
         for d in report.unlinked_doubts:
             print(f"  - {d}")
-        print(f"anki: {report.anki_status.get('state', 'unknown')}")
     return 0
 
 
@@ -420,6 +384,298 @@ def cmd_standard_check(args: argparse.Namespace) -> int:
         extra = report.commands_extra.get(rel_dir, [])
         print(f"{rel_dir}: missing {missing or '-'}, extra {extra or '-'}")
     print(f"clean: {report.clean}")
+    return 0
+
+
+def cmd_vaults(args: argparse.Namespace) -> int:
+    from . import registry
+
+    if args.action == "add":
+        if not args.path:
+            raise QuironError("USAGE", "vaults add needs a path", exit_code=2)
+        e = registry.add_vault(Path(args.path), name=args.name, kind=args.kind)
+        print(f"registered {e.name} ({e.kind}) -> {e.path}")
+    elif args.action == "remove":
+        if not args.name:
+            raise QuironError("USAGE", "vaults remove needs --name", exit_code=2)
+        ok = registry.remove_vault(args.name)
+        print("removed" if ok else f"not registered: {args.name}")
+        return 0 if ok else 1
+    else:
+        entries = registry.load_registry()
+        if args.json:
+            print(json.dumps([{"name": e.name, "path": str(e.path), "kind": e.kind} for e in entries], indent=2))
+        else:
+            for e in entries:
+                print(f"{e.name:24} {e.kind:11} {e.path}")
+            if not entries:
+                print(f"no vaults registered ({registry.registry_path()})")
+    return 0
+
+
+def cmd_upgrade(args: argparse.Namespace) -> int:
+    from .migrations import upgrade
+    from .registry import resolve_targets
+
+    from .registry import load_registry
+
+    registered = {e.name for e in load_registry()}
+    reports = []
+    for entry in resolve_targets(args.vault, args.all):
+        reports.append(
+            upgrade(
+                entry.path,
+                name=entry.name,
+                kind=entry.kind if entry.name in registered else None,
+                apply=args.apply,
+                allow_dirty=args.allow_dirty,
+                target=args.to,
+            )
+        )
+    if args.json:
+        print(json.dumps([r.to_dict() for r in reports], ensure_ascii=False, indent=2))
+    else:
+        for r in reports:
+            mode = "applied" if r.applied else ("dry-run" if not args.apply else "skipped")
+            print(f"== {r.vault}: v{r.from_version} -> v{r.to_version} [{mode}]")
+            for st in r.steps:
+                print(f"  {st.number:03d} {st.name}: {st.notes[0] if st.notes else ''}")
+                if args.verbose:
+                    for n in st.notes[1:]:
+                        print(f"      {n}")
+            print(f"  files: {len(r.files)}")
+            if r.skipped_reason:
+                print(f"  {r.skipped_reason}")
+            for b in r.blocked_dirty:
+                print(f"    dirty: {b}")
+        if not args.apply:
+            print("dry-run: nothing written; pass --apply")
+    return 1 if args.apply and any(r.skipped_reason and r.files for r in reports) else 0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    from . import review
+
+    if args.all:
+        if args.action != "next":
+            raise QuironError("USAGE", "--all works with `review next` only", exit_code=2)
+        per_vault = []
+        for name, v, k in _targets(args):
+            if k is None:
+                continue
+            per_vault.append([{"vault": name, "vault_path": str(v.root), **asdict(i)}
+                              for i in review.next_items(v, n=args.n, voice=args.voice, knowledge=k)])
+        merged = []
+        while any(per_vault) and len(merged) < args.n:
+            for bucket in per_vault:
+                if bucket and len(merged) < args.n:
+                    merged.append(bucket.pop(0))
+        if args.json:
+            print(json.dumps(merged, ensure_ascii=False, indent=2))
+        else:
+            for i in merged:
+                print(f"[{i['vault']}] [{i['kind']}/{i['mode']}] {i['slug']} — {i['title']}")
+        return 0
+    if not args.vault:
+        raise QuironError("USAGE", "pass --vault (or --all with next)", exit_code=2)
+    vault = Vault(root=Path(args.vault).resolve())
+    if args.action == "next":
+        items = review.next_items(vault, n=args.n, voice=args.voice)
+        if args.json:
+            print(json.dumps([asdict(i) for i in items], ensure_ascii=False, indent=2))
+        else:
+            for i in items:
+                print(f"[{i.kind}/{i.mode}] {i.slug} — {i.title} (seeds: {len(i.seed_cards)})")
+            if not items:
+                print("nothing due")
+        return 0
+    if args.action == "grade":
+        if not args.slug or args.rating is None or not args.question:
+            raise QuironError("USAGE", "grade needs --slug --rating --question", exit_code=2)
+        r = review.grade(
+            vault, args.slug, args.rating, args.mode, args.question,
+            answer=args.answer or "", grader=args.grader,
+            operation_id=args.operation_id, duration_ms=args.duration_ms,
+            seed_card=args.seed_card, note=args.note,
+        )
+        out = asdict(r)
+        print(json.dumps(out, ensure_ascii=False) if args.json else
+              f"{r.slug}: rating {r.rating} -> due {r.due}" + ("" if r.changed else " (already recorded)")
+              + (" · doubt opened" if r.doubt_opened else "")
+              + (f" · evidence {r.evidence_added}" if r.evidence_added else ""))
+        return 0
+    if args.action == "import":
+        from .migrations import Workspace, m004_srs
+
+        ws = Workspace(vault)
+        notes = m004_srs.run(ws)
+        changes = ws.changed()
+        if args.apply and changes:
+            with vault_lock(vault):
+                for rel, text in changes.items():
+                    vault.write_text(vault.path(rel), text)
+        for n in notes:
+            print(n)
+        print(f"{len(changes)} files " + ("written" if args.apply else "would change (dry-run; --apply)"))
+        return 0
+    if args.action == "rebuild":
+        res = review.rebuild_all(vault, apply=args.apply)
+        print(json.dumps(res) if args.json else f"{res['changed']} concepts differ from log" + (" (rewritten)" if args.apply else " (dry-run)"))
+        return 0
+    st = review.stats(vault)
+    if args.json:
+        print(json.dumps(st.to_dict(), indent=2))
+    else:
+        print(f"eligible {st.eligible} · scheduled {st.scheduled} · due {st.due_now} · new {st.new}")
+        print(f"reviews {st.reviews_total} (today {st.reviews_today}) · avg retrievability {st.avg_retrievability}")
+    return 0
+
+
+def _targets(args: argparse.Namespace):
+    """(name, Vault, Knowledge|None) for --vault or --all."""
+    from .registry import resolve_targets
+
+    out = []
+    for e in resolve_targets(getattr(args, "vault", None), getattr(args, "all", False)):
+        v = Vault(root=e.path.resolve())
+        out.append((e.name, v, load_knowledge(v)))
+    return out
+
+
+def cmd_todos(args: argparse.Namespace) -> int:
+    from .notes import index_notes
+
+    rows = []
+    for name, v, k in _targets(args):
+        for n in index_notes(v, k):
+            for t in n.todos:
+                rows.append({"vault": name, "path": t.path, "line": t.line, "text": t.text, "status": n.status})
+            if args.work and n.status in ("planned", "active", "on-hold") and not n.todos:
+                rows.append({"vault": name, "path": n.path, "line": 0, "text": f"[{n.status}] {n.title}", "status": n.status})
+    if args.query:
+        q = args.query.lower()
+        rows = [r for r in rows if q in r["text"].lower() or q in r["path"].lower()]
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return 0
+    current = None
+    for r in rows:
+        if (r["vault"], r["path"]) != current:
+            current = (r["vault"], r["path"])
+            print()
+            print(f"{r['vault']} · {r['path']}" + (f" [{r['status']}]" if r["status"] else ""))
+        print(f"  {r['line']:>4}  {r['text']}")
+    print(f"{len(rows)} open")
+    return 0
+
+
+def cmd_find(args: argparse.Namespace) -> int:
+    from .find import find
+    from .notes import index_notes
+
+    rows = []
+    for name, v, k in _targets(args):
+        for n in find(index_notes(v, k), args.query):
+            rows.append({"vault": name, "path": n.path, "title": n.title, "status": n.status,
+                         "tags": n.tags, "todos": len(n.todos), "doubts": n.open_doubts, "due": n.due})
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+    else:
+        for r in rows[: args.limit]:
+            extra = " ".join(f"{k}={r[k]}" for k in ("status", "todos", "doubts", "due") if r[k])
+            print(f"{r['vault']} · {r['path']}  {extra}")
+        print(f"{len(rows)} notes")
+    return 0
+
+
+def cmd_lint(args: argparse.Namespace) -> int:
+    from . import lint
+    from .notes import index_notes
+
+    rows = []
+    for name, v, k in _targets(args):
+        for f in lint.run(index_notes(v, k), k):
+            rows.append({"vault": name, **f.to_dict()})
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+    else:
+        for r in rows:
+            print(f"[{r['kind']}] {r['vault']} · {r['subject']}: {r['detail']}")
+        print(f"{len(rows)} candidates (run /quiron-lint for the LLM pass)")
+    return 0
+
+
+def cmd_overview(args: argparse.Namespace) -> int:
+    from . import review as review_mod
+    from .notes import index_notes
+    from .progress import read_progress
+
+    rows = []
+    for name, v, k in _targets(args):
+        core, _ = read_progress(v)
+        st = review_mod.stats(v, knowledge=k) if k and k.concepts else None
+        notes = index_notes(v, k)
+        rows.append({
+            "vault": name,
+            "next_up": core.next_up if core else None,
+            "due": st.due_now if st else 0,
+            "new": st.new if st else 0,
+            "open_doubts": sum(1 for c in (k.concepts if k else []) for d in c.doubts if d.status == "open"),
+            "todos": sum(len(n.todos) for n in notes),
+            "active": sum(1 for n in notes if n.status == "active"),
+        })
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return 0
+    for r in rows:
+        print(f"{r['vault']}: {r['due']} due · {r['new']} new · {r['open_doubts']} doubts · "
+              f"{r['todos']} todos · {r['active']} active")
+        if r["next_up"]:
+            print(f"   next: {r['next_up'][:100]}")
+    return 0
+
+
+def cmd_council(args: argparse.Namespace) -> int:
+    from . import council
+
+    vault = Vault(root=Path(args.vault).resolve())
+    if args.action == "candidates":
+        rows = [c.to_dict() for c in council.candidates(vault)]
+        if args.json:
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        else:
+            for r in rows:
+                print(f"{r['note']}  ({len(r['concepts'])} concepts, min stability {r['min_stability']}d, "
+                      f"{r['good_reviews']}+ good reviews)")
+            print(f"{len(rows)} candidates")
+        return 0
+    if not args.note or not args.verdict or not args.reasons:
+        raise QuironError("USAGE", "record needs --note --verdict --reasons", exit_code=2)
+    out = council.record(vault, args.note, args.verdict, args.reasons,
+                         [m for m in (args.members or "").split(",") if m],
+                         operation_id=args.operation_id)
+    print(json.dumps(out) if args.json else f"{out['note']}: {out['verdict']}"
+          + (" (status -> solid)" if out["status_changed"] else ""))
+    return 0
+
+
+def cmd_maintain(args: argparse.Namespace) -> int:
+    from . import maintain
+
+    reports = [maintain.run(name, v, apply=args.apply) for name, v, _ in _targets(args)]
+    if args.json:
+        print(json.dumps([r.to_dict() for r in reports], ensure_ascii=False, indent=2, default=str))
+        return 0
+    for r in reports:
+        print(f"== {r.vault}")
+        for a in r.actions:
+            print(f"  done: {a}")
+        for t in r.todo_for_human:
+            print(f"  you:  {t}")
+        if r.report_path:
+            print(f"  report: {r.report_path}")
+    if not args.apply:
+        print("dry-run: measured only; --apply runs safe fixes and writes reports")
     return 0
 
 
@@ -661,6 +917,87 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_standard_check)
 
+    sp = sub.add_parser("vaults", help="manage the registry of vaults (~/.quiron/vaults.toml)")
+    sp.add_argument("action", choices=["list", "add", "remove"], nargs="?", default="list")
+    sp.add_argument("path", nargs="?")
+    sp.add_argument("--name")
+    sp.add_argument("--kind", default="curriculum", choices=["curriculum", "course", "interview", "project"])
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_vaults)
+
+    sp = sub.add_parser("upgrade", help="run numbered standard migrations on one or all vaults")
+    target = sp.add_mutually_exclusive_group(required=True)
+    target.add_argument("--vault", help="path or registered name")
+    target.add_argument("--all", action="store_true", help="every registered vault")
+    sp.add_argument("--apply", action="store_true", help="write changes (default: dry-run)")
+    sp.add_argument("--allow-dirty", action="store_true", help="write even over uncommitted files")
+    sp.add_argument("--to", type=int, help="stop at this migration number")
+    sp.add_argument("--verbose", "-v", action="store_true")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_upgrade)
+
+    sp = sub.add_parser("review", help="native recall: next / grade / stats / rebuild")
+    sp.add_argument("action", choices=["next", "grade", "stats", "rebuild", "import"])
+    sp.add_argument("--vault")
+    sp.add_argument("--all", action="store_true", help="next: interleave across registered vaults")
+    sp.add_argument("--n", type=int, default=5)
+    sp.add_argument("--voice", action="store_true", help="next: prefer explain mode")
+    sp.add_argument("--slug")
+    sp.add_argument("--rating", type=int, choices=[1, 2, 3, 4])
+    sp.add_argument("--mode", default="recall", choices=["recall", "why", "apply", "explain", "voice"])
+    sp.add_argument("--question")
+    sp.add_argument("--answer")
+    sp.add_argument("--grader", default="llm", choices=["self", "llm", "council"])
+    sp.add_argument("--operation-id")
+    sp.add_argument("--duration-ms", type=int)
+    sp.add_argument("--seed-card")
+    sp.add_argument("--note")
+    sp.add_argument("--apply", action="store_true", help="rebuild/import: write changes")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_review)
+
+    def _target(sp):
+        g = sp.add_mutually_exclusive_group(required=True)
+        g.add_argument("--vault", help="path or registered name")
+        g.add_argument("--all", action="store_true", help="every registered vault")
+        sp.add_argument("--json", action="store_true")
+
+    sp = sub.add_parser("todos", help="open - [ ] items (and work notes) across vaults")
+    _target(sp)
+    sp.add_argument("--work", action="store_true", help="also list planned/active/on-hold notes")
+    sp.add_argument("query", nargs="?")
+    sp.set_defaults(func=cmd_todos)
+
+    sp = sub.add_parser("find", help='filter notes: "status:learning tag:rl doubts:>0 words"')
+    _target(sp)
+    sp.add_argument("query")
+    sp.add_argument("--limit", type=int, default=50)
+    sp.set_defaults(func=cmd_find)
+
+    sp = sub.add_parser("lint", help="candidates for the semantic lint pass")
+    _target(sp)
+    sp.set_defaults(func=cmd_lint)
+
+    sp = sub.add_parser("overview", help="one line per vault: due, doubts, todos, next up")
+    _target(sp)
+    sp.set_defaults(func=cmd_overview)
+
+    sp = sub.add_parser("council", help="council gate: candidates for solid / record a verdict")
+    sp.add_argument("action", choices=["candidates", "record"])
+    sp.add_argument("--vault", required=True)
+    sp.add_argument("--note")
+    sp.add_argument("--verdict", choices=["promote", "hold"])
+    sp.add_argument("--reasons")
+    sp.add_argument("--members", help="comma-separated model names that sat on the council")
+    sp.add_argument("--operation-id")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_council)
+
+    sp = sub.add_parser("maintain", help="nightly loop: safe fixes + report per vault")
+    _target(sp)
+    sp.add_argument("--apply", action="store_true")
+    sp.set_defaults(func=cmd_maintain)
+
     sp = sub.add_parser("inbox")
     sp.add_argument("--vault", required=True)
     sp.add_argument(
@@ -750,7 +1087,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sp.add_argument(
         "--resync-command",
-        default="not applicable — no live per-card Anki-synced deck for this vault yet",
+        default="not applicable — native recall, no external deck",
         dest="resync_command",
     )
     sp.add_argument(
