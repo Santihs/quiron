@@ -109,6 +109,7 @@ def _run_migrate(
     )
 
     _sync_quiz_me_evidence(vault_path)
+    _record_quiron_version(vault_path)
     if templates_only:
         return report
 
@@ -122,6 +123,19 @@ def _run_migrate(
     report.seed_report = seed_report
     report.doctor_report = doctor_run(vault, existing=result, deck=deck)
     return report
+
+
+def _record_quiron_version(vault_path: Path) -> None:
+    """Stamp the quiron release whose templates this vault now has."""
+    from . import __version__
+    from .migrations import set_quiron_version
+
+    toml = vault_path / "quiron.toml"
+    if toml.is_file():
+        text = toml.read_text(encoding="utf-8")
+        updated = set_quiron_version(text, __version__)
+        if updated != text:
+            Vault(root=vault_path).write_text(toml, updated)
 
 
 def _quiz_me_evidence_block() -> str:

@@ -495,3 +495,20 @@ in the package and `migrate.TEMPLATES_DIR` is relative to the module, so
 `quiron` and `quiron-mcp`. CI's `build` job installs the wheel in a clean
 venv and runs `scripts/smoke_wheel.py` (migrate, standard-check, MCP
 handshake) on Ubuntu and Windows, so a repo-only file can't slip back in.
+
+## Versioning: commitizen, releases only from main
+
+Commit messages are already conventional (history rewritten to match), so
+the version is derived from them with commitizen (`[tool.commitizen]` in
+`pyproject.toml`, run through `uvx`, no Node). `major_version_zero` keeps
+breaking changes on the minor while 0.x; quiron and quiron-voice share one
+version. `version_provider = "uv"` bumps `pyproject.toml`; a
+`pre_bump_hooks = ["uv lock"]` re-locks so quiron-voice's lock entry follows
+too — without it `uv sync --locked` in CI fails after every release
+(caught in a scratch-clone dry run). Releases happen only on `main`
+(`scripts/release.sh` refuses elsewhere; the workflow is guarded), either
+locally or from the Actions button; the Actions path publishes the GitHub
+Release in the same job because tags pushed with `GITHUB_TOKEN` don't
+trigger other workflows. Vaults record the release that last touched them
+(`quiron_version` in `quiron.toml`). Tags: `v0.1.0` = main before PR #2,
+`v0.2.0` = first release cut with this tooling.

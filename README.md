@@ -79,6 +79,24 @@ The current repository baseline is:
 The remaining design gaps are documented explicitly in the **Pending gaps**
 section of `Quiron.md`. They are not implemented behavior.
 
+## Releasing
+
+Versions come from conventional commits ([commitizen](https://commitizen-tools.github.io/commitizen/)):
+`feat` → minor, `fix` → patch, `!`/`BREAKING CHANGE` → minor while 0.x. Work
+goes through branches and PRs (CI checks commit messages); a release is cut
+only from `main`, either way:
+
+```
+scripts/release.sh --dry-run   # next version + changelog preview
+scripts/release.sh             # bump, CHANGELOG, commit, tag vX.Y.Z, push
+```
+
+or Actions → **Release** → *Run workflow* on `main`. Both end with a
+`vX.Y.Z` tag and a GitHub Release carrying the wheel. Pushing to `main`
+without releasing creates no version. `quiron --version` prints the
+installed version; `upgrade`/`migrate` stamp it in each vault's
+`quiron.toml` as `quiron_version`.
+
 ## Tests
 
 ```

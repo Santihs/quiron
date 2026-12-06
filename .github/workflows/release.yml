@@ -1,0 +1,74 @@
+name: Release
+
+# Two ways in, same result (tag vX.Y.Z + GitHub Release with wheel/sdist):
+#  - Actions tab "Run workflow" on main: bumps from conventional commits,
+#    commits CHANGELOG/versions, tags, pushes, publishes the release here
+#    (a tag pushed with GITHUB_TOKEN doesn't trigger other workflows).
+#  - scripts/release.sh locally: pushes the tag; the `push: tags` trigger
+#    below only builds and publishes the release.
+on:
+  workflow_dispatch:
+    inputs:
+      increment:
+        description: Version bump (auto = from conventional commits)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.10.12"
+          enable-cache: true
+
+      - run: uv python install 3.12
+
+      - name: Bump, tag and push (manual run only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          INCREMENT: ${{ inputs.increment }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$INCREMENT" = "auto" ]; then
+            uvx --from commitizen cz bump --yes
+          else
+            uvx --from commitizen cz bump --yes --increment "${INCREMENT^^}"
+          fi
+          git push origin main --follow-tags
+
+      - name: Resolve tag
+        id: tag
+        run: echo "tag=v$(uvx --from commitizen cz version --project)" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes
+        run: uvx --from commitizen cz changelog "${{ steps.tag.outputs.tag }}" --dry-run > notes.md
+
+      - name: Build wheel and sdist
+        run: uv build --package quiron -o dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.tag.outputs.tag }}" dist/* \
+            --title "${{ steps.tag.outputs.tag }}" --notes-file notes.md --verify-tag

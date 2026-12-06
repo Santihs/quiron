@@ -31,6 +31,7 @@ class VaultSection(_Section):
     name: str | None = None
     kind: VaultKind = "curriculum"
     standard_version: int = 0
+    quiron_version: str | None = None  # quiron release that last upgraded/scaffolded this vault
 
 
 class StatusSection(_Section):
