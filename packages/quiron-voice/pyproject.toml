@@ -1,6 +1,6 @@
 [project]
 name = "quiron-voice"
-version = "0.2.0"
+version = "0.2.1"
 description = "GPU-first local voice loop (Kokoro TTS + faster-whisper STT) for quiron vaults"
 requires-python = ">=3.12,<3.13"
 dependencies = [

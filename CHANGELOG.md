@@ -1,3 +1,9 @@
+## v0.2.1 (2026-12-06)
+
+### Fix
+
+- **release**: take notes from CHANGELOG.md and push the tag explicitly
+
 ## v0.2.0 (2026-12-06)
 
 ### BREAKING CHANGE
