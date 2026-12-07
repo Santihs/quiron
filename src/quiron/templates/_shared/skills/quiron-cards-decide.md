@@ -2,7 +2,7 @@
 context beyond a title. This skill is the same decision made with judgment: it
 shows the actual note content per concept, lets the user answer naturally, and
 persists through `quiron cards --set-policy`, the non-interactive counterpart
-built for this. Read `C:\SANTIAGO\quiron\DECISIONS.md` for why both paths
+built for this. Read quiron's `DECISIONS.md` (https://github.com/Santihs/quiron/blob/main/DECISIONS.md) for why both paths
 exist side by side.
 
 ## Step 1 - List What Is Undecided
@@ -10,7 +10,7 @@ exist side by side.
 Run:
 
 ```bash
-uv run --directory C:\SANTIAGO\quiron quiron cards --vault <this vault> --list-undecided --json
+quiron cards --vault <this vault> --list-undecided --json
 ```
 
 If empty, say so and stop. There is nothing to decide.
@@ -38,7 +38,7 @@ Skipped concepts are omitted and stay `undecided`. Write the batch to a temp
 JSON file and run:
 
 ```bash
-uv run --directory C:\SANTIAGO\quiron quiron cards --vault <this vault> --set-policy <file>
+quiron cards --vault <this vault> --set-policy <file>
 ```
 
 ## Step 4 - Report

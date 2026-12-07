@@ -47,7 +47,7 @@ uv run quiron-mcp                      # MCP server (stdio)
 Register the MCP server in Claude Code:
 
 ```
-claude mcp add quiron -- uv run --directory C:\SANTIAGO\quiron quiron-mcp
+claude mcp add --scope user quiron -- quiron-mcp
 ```
 
 `seed` and `capture-scan` are idempotent — running them again never
@@ -78,6 +78,23 @@ The current repository baseline is:
 
 The remaining design gaps are documented explicitly in the **Pending gaps**
 section of `Quiron.md`. They are not implemented behavior.
+
+## Updating quiron (any user)
+
+```
+uv tool upgrade quiron            # or: uv tool install git+https://github.com/Santihs/quiron
+quiron upgrade --all              # dry-run: data migrations + template sync per vault
+quiron upgrade --all --apply
+```
+
+Template sync never overwrites a file you edited. If both you and the new
+release changed it, your file stays and the new version is written next to
+it as `<file>.quiron-new`; merge and run
+`quiron sync --vault X --resolved <path>` (or `--accept` to take the new
+one, `--pin` to stop syncing that file). Answers used to render the
+templates (`voice_lang`, paths, …) are saved in each vault's `quiron.toml`
+under `[templates]`. Personal settings such as the mic threshold go in
+`QUIRON_VOICE_THRESHOLD`, never inside a template.
 
 ## Releasing
 

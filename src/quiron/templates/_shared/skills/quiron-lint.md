@@ -1,7 +1,7 @@
 Semantic lint of this vault (LLM-Wiki style). Quiron finds cheap candidates;
 you judge them.
 
-1. Run `uv run --directory C:\SANTIAGO\quiron quiron lint --vault <this vault> --json`.
+1. Run `quiron lint --vault <this vault> --json`.
 2. For each candidate, read the listed notes and decide:
    - `duplicate_concepts`: same idea twice? contradictory definitions? If they
      disagree, that's a doubt; if identical, propose merging (do not merge).

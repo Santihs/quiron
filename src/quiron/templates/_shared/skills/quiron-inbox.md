@@ -2,12 +2,12 @@ Quiron's Python side is deterministic on purpose: it scrapes callouts, it
 validates, it writes. Classifying a raw capture against the concept model -
 "which concept is this duda about?", "what source does this concepto belong
 to?" - needs judgment, so it lives here instead of in a hand-rolled prompt or
-an API call. Read `C:\SANTIAGO\quiron\DECISIONS.md` if you want the reasoning
+an API call. Read quiron's `DECISIONS.md` (https://github.com/Santihs/quiron/blob/main/DECISIONS.md) if you want the reasoning
 behind that split.
 
 ## Step 1 - Load The Unprocessed Captures
 
-Run `uv run --directory C:\SANTIAGO\quiron quiron capture-scan --vault <this vault>`
+Run `quiron capture-scan --vault <this vault>`
 first, so anything written since the last run is in the inbox. Then read
 `00-Meta/inbox.jsonl` and keep only entries where `"processed": false`.
 
@@ -36,7 +36,7 @@ For each capture the user approved, write one proposal object and hand the
 batch to:
 
 ```bash
-uv run --directory C:\SANTIAGO\quiron quiron inbox --vault <this vault> --apply <proposals.json>
+quiron inbox --vault <this vault> --apply <proposals.json>
 ```
 
 Each proposal needs: `capture_id`, `kind`, `target_slug` (or `null`), `text`

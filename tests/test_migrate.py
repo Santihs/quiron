@@ -107,7 +107,7 @@ def test_run_migrate_validates_existing_knowledge_before_copy(tmp_path, monkeypa
     def fail_copy(**kwargs):
         raise AssertionError("copier should not run")
 
-    monkeypatch.setattr("quiron.migrate.copier.run_copy", fail_copy)
+    monkeypatch.setattr("quiron.template_sync.copier.run_copy", fail_copy)
 
     from quiron.errors import QuironError
 
@@ -200,7 +200,7 @@ def test_run_migrate_dry_run_reports_quiz_me_sync_without_writing(tmp_path):
 
     report = run_migrate(vault_path, ANSWERS, dry_run=True)
 
-    assert "update .claude/commands/quiz-me.md" in report.copier_output
+    assert "block .claude/commands/quiz-me.md" in report.copier_output
     assert command.read_text(encoding="utf-8") == original
 
 
@@ -209,16 +209,15 @@ def test_run_migrate_dry_run_skips_identical_shared_workflows(tmp_path):
     run_migrate(vault_path, ANSWERS, templates_only=True)
 
     report = run_migrate(vault_path, ANSWERS, dry_run=True, templates_only=True)
-
-    assert "skip .claude/skills/quiron-inbox/SKILL.md" in report.copier_output
-    assert "skip .opencode/skills/quiron-init/SKILL.md" in report.copier_output
+    assert report.copier_output == []  # everything identical
 
     inbox_skill = vault_path / ".claude" / "skills" / "quiron-inbox" / "SKILL.md"
     inbox_skill.write_text("custom workflow", encoding="utf-8")
 
-    report = run_migrate(vault_path, ANSWERS, dry_run=True, templates_only=True)
-
-    assert "update .claude/skills/quiron-inbox/SKILL.md" in report.copier_output
+    # template unchanged since last sync -> the user's edit is kept, never overwritten
+    report = run_migrate(vault_path, ANSWERS, templates_only=True)
+    assert report.copier_output == []
+    assert inbox_skill.read_text(encoding="utf-8") == "custom workflow"
 
 
 def test_run_migrate_templates_only_preserves_knowledge(tmp_path):

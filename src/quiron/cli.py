@@ -435,8 +435,21 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
                 target=args.to,
             )
         )
+    syncs = {}
+    if not args.no_templates:
+        from . import template_sync
+        from .migrate import _record_quiron_version
+
+        for entry in resolve_targets(args.vault, args.all):
+            v = Vault(root=entry.path.resolve())
+            sync = template_sync.plan(v)
+            if args.apply and sync.changes():
+                template_sync.apply(v, sync)
+                _record_quiron_version(v.root)
+            syncs[entry.name] = sync
     if args.json:
-        print(json.dumps([r.to_dict() for r in reports], ensure_ascii=False, indent=2))
+        print(json.dumps([r.to_dict() | ({"templates": syncs[r.vault].to_dict()} if r.vault in syncs else {})
+                          for r in reports], ensure_ascii=False, indent=2))
     else:
         for r in reports:
             mode = "applied" if r.applied else ("dry-run" if not args.apply else "skipped")
@@ -451,6 +464,8 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
                 print(f"  {r.skipped_reason}")
             for b in r.blocked_dirty:
                 print(f"    dirty: {b}")
+            if r.vault in syncs:
+                _print_sync(r.vault, syncs[r.vault], args.apply)
         if not args.apply:
             print("dry-run: nothing written; pass --apply")
     return 1 if args.apply and any(r.skipped_reason and r.files for r in reports) else 0
@@ -682,6 +697,51 @@ def cmd_maintain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_sync(name: str, sync, applied: bool) -> None:
+    from collections import Counter
+
+    counts = Counter(a.action for a in sync.actions)
+    shown = ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+    print(f"  templates [{'applied' if applied else 'dry-run'}]: {shown}")
+    for line in sync.summary():
+        print(f"    {line}")
+    if sync.conflicts():
+        print("    conflicts: your edited file was left as is; the new template is next to it as *.quiron-new.")
+        print(f"    merge, then: quiron sync --vault {name} --resolved <path>  (or --accept / --pin)")
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    from . import template_sync
+
+    rc = 0
+    for name, v, _ in _targets(args):
+        if args.accept or args.resolved or args.pin:
+            for how, paths in (("accept", args.accept), ("resolved", args.resolved), ("pin", args.pin)):
+                if paths:
+                    done = template_sync.resolve(v, paths, how)
+                    print(f"{name}: {how} {', '.join(done)}")
+            continue
+        sync = template_sync.plan(v)
+        if args.apply and sync.changes():
+            template_sync.apply(v, sync)
+            from .migrate import _record_quiron_version
+
+            _record_quiron_version(v.root)
+        if args.json:
+            print(json.dumps(sync.to_dict(), ensure_ascii=False))
+        else:
+            print(f"== {name}")
+            _print_sync(name, sync, args.apply)
+            pending = template_sync.pending_new_files(v)
+            if pending:
+                print(f"    pending *.quiron-new: {len(pending)}")
+        if sync.conflicts():
+            rc = 1
+    if not args.apply and not (args.accept or args.resolved or args.pin):
+        print("dry-run: nothing written; pass --apply")
+    return rc
+
+
 def cmd_migrate(args: argparse.Namespace) -> int:
     vault_path = Path(args.vault).resolve()
     is_existing = vault_path.exists() and any(vault_path.iterdir())
@@ -713,6 +773,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         result = {
             "status": "dry_run" if dry_run else "ok",
             "changes": report.copier_output,
+            "conflicts": report.conflicts,
         }
         if report.seed_report is not None:
             result["seed"] = asdict(report.seed_report)
@@ -938,6 +999,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--apply", action="store_true", help="write changes (default: dry-run)")
     sp.add_argument("--allow-dirty", action="store_true", help="write even over uncommitted files")
     sp.add_argument("--to", type=int, help="stop at this migration number")
+    sp.add_argument("--no-templates", action="store_true", help="skip the template sync phase")
     sp.add_argument("--verbose", "-v", action="store_true")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_upgrade)
@@ -987,6 +1049,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("overview", help="one line per vault: due, doubts, todos, next up")
     _target(sp)
     sp.set_defaults(func=cmd_overview)
+
+    sp = sub.add_parser("sync", help="sync packaged templates into vaults (safe 3-way)")
+    _target(sp)
+    sp.add_argument("--apply", action="store_true")
+    sp.add_argument("--accept", nargs="+", metavar="PATH", help="take the .quiron-new version")
+    sp.add_argument("--resolved", nargs="+", metavar="PATH", help="I merged it; keep mine as the new baseline")
+    sp.add_argument("--pin", nargs="+", metavar="PATH", help="never sync this file again")
+    sp.set_defaults(func=cmd_sync)
 
     sp = sub.add_parser("council", help="council gate: candidates for solid / record a verdict")
     sp.add_argument("action", choices=["candidates", "record"])
@@ -1086,30 +1156,30 @@ def build_parser() -> argparse.ArgumentParser:
         default="karpathy",
         help="live quiz-bank deck folder under 04-Quiz-Bank/",
     )
-    sp.add_argument("--subject-expertise", default="", dest="subject_expertise")
-    sp.add_argument("--deck-path", default="04-Quiz-Bank/*.md", dest="deck_path")
+    sp.add_argument("--subject-expertise", default=None, dest="subject_expertise")
+    sp.add_argument("--deck-path", default=None, dest="deck_path")
     sp.add_argument(
-        "--topic-notes-path", default="02-Topics/*.md", dest="topic_notes_path"
+        "--topic-notes-path", default=None, dest="topic_notes_path"
     )
     sp.add_argument(
         "--resync-command",
-        default="not applicable — native recall, no external deck",
+        default=None,
         dest="resync_command",
     )
     sp.add_argument(
         "--domain-framing",
-        default="or a claim that doesn't hold up under scrutiny",
+        default=None,
         dest="domain_framing",
     )
     sp.add_argument(
         "--vault-kind",
         choices=["curriculum", "course", "interview", "project"],
-        default="curriculum",
+        default=None,
     )
     sp.add_argument(
         "--voice-lang",
         choices=["en", "es"],
-        default="en",
+        default=None,
         dest="voice_lang",
         help="language the /talk, /explain and /drill voice commands speak",
     )

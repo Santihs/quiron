@@ -58,11 +58,24 @@ class SrsSection(_Section):
     parameters: list[float] | None = None  # from a future `quiron srs optimize`
 
 
+class TemplatesSection(_Section):
+    """Copier answers this vault's templates are rendered with (quiron sync)."""
+
+    subject_expertise: str | None = None
+    deck_path: str | None = None
+    topic_notes_path: str | None = None
+    resync_command: str | None = None
+    domain_framing: str | None = None
+    voice_lang: str | None = None
+    vault_kind: str | None = None
+
+
 class VaultConfig(_Section):
     vault: VaultSection = Field(default_factory=VaultSection)
     status: StatusSection = Field(default_factory=StatusSection)
     commands: CommandsSection = Field(default_factory=CommandsSection)
     srs: SrsSection = Field(default_factory=SrsSection)
+    templates: TemplatesSection = Field(default_factory=TemplatesSection)
     present: bool = Field(default=False, exclude=True)
 
 
