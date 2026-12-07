@@ -45,6 +45,10 @@ def main() -> None:
             assert (vault / rel).is_file(), f"migrate did not create {rel}"
         assert "quiron review" in (vault / ".claude/commands/quiz-me.md").read_text(encoding="utf-8")
         assert "clean: True" in run("quiron", "standard-check", "--vault", str(vault))
+        # second pass: templates already in sync -> nothing to do, no conflicts
+        out = run("quiron", "sync", "--vault", str(vault))
+        assert "conflict" not in out and "update " not in out, out
+        assert (vault / "00-Meta/quiron-managed.json").is_file()
     tools = asyncio.run(mcp_handshake())
     assert tools >= 13, f"expected >=13 MCP tools, got {tools}"
     print(f"wheel OK: migrate, standard-check, {tools} MCP tools")

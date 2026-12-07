@@ -5,7 +5,7 @@ Quiron schedules **concepts** with FSRS. Cards in the quiz bank are seed
 material for a fresh question, never something to show. Do not read, write,
 or reason about Anki or `<!-- srs: ... -->` comments.
 
-Q = `uv run --directory C:\SANTIAGO\quiron quiron review`, vault = this vault's root.
+Q = `quiron review`, vault = this vault's root.
 
 1. Run `Q next --vault <vault> --n 5 --json` (add `--voice` when the user is
    talking). Empty list → say nothing is due and stop.

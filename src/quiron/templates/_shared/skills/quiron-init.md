@@ -1,5 +1,5 @@
 `quiron migrate` (`src/quiron/migrate.py`) wraps `copier` against
-`C:\SANTIAGO\quiron\templates\`. It does not invent vault pedagogy
+quiron's packaged templates (`quiron/templates/`). It does not invent vault pedagogy
 (`CLAUDE.md` session protocols, `01-Phases/` vs `01-Sections/` structure,
 git init). Those stay vault-owned.
 
@@ -53,7 +53,7 @@ supports a full migration with `--deck devtalles`. Karpathy's one-card-per-file
 deck supports a full migration too.
 
 ```bash
-uv run --directory C:\SANTIAGO\quiron quiron migrate --vault <vault> --subject-expertise "<...>" --deck-path "<...>" --topic-notes-path "<...>" --resync-command "<...>" --domain-framing "<...>" [--templates-only]
+quiron migrate --vault <vault> --subject-expertise "<...>" --deck-path "<...>" --topic-notes-path "<...>" --resync-command "<...>" --domain-framing "<...>" [--templates-only]
 ```
 
 ## Step 3 - Apply

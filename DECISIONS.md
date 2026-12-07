@@ -512,3 +512,19 @@ Release in the same job because tags pushed with `GITHUB_TOKEN` don't
 trigger other workflows. Vaults record the release that last touched them
 (`quiron_version` in `quiron.toml`). Tags: `v0.1.0` = main before PR #2,
 `v0.2.0` = first release cut with this tooling.
+
+## Template sync is three-way and never overwrites edits
+
+`migrate --templates-only` used to let copier overwrite every managed file,
+render with default answers (nobody saved `voice_lang`, paths…), and preview
+with its own stale skip list (it promised to "update" `progress.json`).
+Now copier only renders into a temp dir; `template_sync.py` decides per file
+using the hash of what quiron rendered last time (`00-Meta/quiron-managed.json`):
+untouched → update, edited while the template didn't change → kept, both
+changed (or no baseline yet) → conflict, new version written as
+`*.quiron-new`. The preview is the same plan the apply uses, CRLF/LF is
+ignored, `_skip_if_exists` comes from `copier.yml`, and answers persist in
+`quiron.toml [templates]`. `quiron upgrade` runs data migrations and then
+the template sync, so `uv tool upgrade quiron && quiron upgrade --all --apply`
+is the whole update. Templates call the installed `quiron`, not a path on
+one machine.

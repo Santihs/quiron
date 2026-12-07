@@ -1,7 +1,7 @@
 LLM council (Karpathy's llm-council pattern) gating `solid` promotions.
 Costly (~5-8x one answer): run it once per batch, only on Quiron's candidates.
 
-Q = `uv run --directory C:\SANTIAGO\quiron quiron council`, vault = this vault's root.
+Q = `quiron council`, vault = this vault's root.
 
 1. `Q candidates --vault <vault> --json`. Empty → say so and stop.
 2. For each candidate note (read it and its concepts' evidence):
