@@ -54,14 +54,21 @@ jobs:
           else
             uvx --from commitizen cz bump --yes --increment "${INCREMENT^^}"
           fi
-          git push origin main --follow-tags
+          git push origin main
+          git push origin "v$(uvx --from commitizen cz version --project)"
 
       - name: Resolve tag
         id: tag
         run: echo "tag=v$(uvx --from commitizen cz version --project)" >> "$GITHUB_OUTPUT"
 
+      # `cz changelog <tag>` refuses a rev range with changelog_incremental on;
+      # the bump already wrote this version's section, so copy it from there.
       - name: Release notes
-        run: uvx --from commitizen cz changelog "${{ steps.tag.outputs.tag }}" --dry-run > notes.md
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          awk -v t="## $TAG" 'index($0,t)==1{f=1;next} f&&/^## v/{exit} f' CHANGELOG.md > notes.md
+          test -s notes.md
 
       - name: Build wheel and sdist
         run: uv build --package quiron -o dist

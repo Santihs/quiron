@@ -32,6 +32,7 @@ build-backend = "uv_build"
 name = "cz_conventional_commits"
 version_provider = "uv"
 tag_format = "v$version"
+annotated_tag = true
 major_version_zero = true
 update_changelog_on_bump = true
 changelog_incremental = true
