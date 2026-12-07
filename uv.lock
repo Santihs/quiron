@@ -1440,7 +1440,7 @@ wheels = [
 
 [[package]]
 name = "quiron"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "copier" },
@@ -1469,7 +1469,7 @@ dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "quiron-voice"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "packages/quiron-voice" }
 dependencies = [
     { name = "numpy" },

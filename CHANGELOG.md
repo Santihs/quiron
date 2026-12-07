@@ -1,3 +1,9 @@
+## v0.3.0 (2026-12-06)
+
+### Feat
+
+- **sync**: three-way template sync that never overwrites edits
+
 ## v0.2.1 (2026-12-06)
 
 ### Fix
